@@ -1,5 +1,5 @@
 # STARSTACK-ADDED: printer name, for the setup's optional name step (FORK_CHANGES.md #61,
-# klipper-ui D-144).
+# klipper-ui D-NEW hostnames).
 # The default name is starstack-s1 (reached as starstack-s1.local); a second S1 on the same network
 # clashes, so setup offers starstack-s1-<name>. Renaming needs install.sh's polkit rule (hostname1
 # and restarting avahi-daemon, no password); without it the calls fail and setup carries on.
@@ -10,6 +10,7 @@ import socket
 import struct
 import subprocess
 import threading
+import time
 
 from gi.repository import GLib
 
@@ -23,6 +24,8 @@ def clean(typed):
     name = re.sub(r"[^a-z0-9]+", "-", typed.strip().lower()).strip("-")
     if name.startswith(DEFAULT + "-"):  # typed the whole name
         name = name[len(DEFAULT) + 1 :]
+    if name == DEFAULT:  # typed only the default name: nothing to add
+        return ""
     return name[: MAX_LEN - len(DEFAULT) - 1].strip("-")
 
 
@@ -60,7 +63,7 @@ def answers(data):
             if rtype == 1 and rdlen == 4:
                 out.append(socket.inet_ntoa(data[i : i + 4]))
             i += rdlen
-    except (IndexError, struct.error):
+    except (IndexError, struct.error, OSError):  # OSError: A record cut short
         pass
     return out
 
@@ -70,11 +73,12 @@ def who_answers(host, timeout=1.5):
     Pi, and nsswitch has no mdns). Errors give [] so the check fails quietly."""
     out = []
     qid = random.randint(1, 0xFFFF)
+    deadline = time.monotonic() + timeout  # one deadline: other packets don't extend the wait
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.settimeout(timeout)
             s.sendto(query_packet(host, qid), ("224.0.0.251", 5353))
             while True:
+                s.settimeout(max(0.01, deadline - time.monotonic()))
                 data, _addr = s.recvfrom(1500)
                 if data[:2] == struct.pack("!H", qid):
                     out += answers(data)

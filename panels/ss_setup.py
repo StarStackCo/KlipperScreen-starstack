@@ -399,7 +399,7 @@ class Panel(ScreenPanel):
         if self.new_name:
             text, sub = self.new_name, ss_hostname.full(self.new_name) + ".local"
         else:
-            text, sub = _("Type a name"), _("Now") + f" {current}.local"
+            text, sub = _("Type a name"), _("Address now:") + f" {current}.local"
         b = ss.button(text, sub, css="ss-btn ss-btn-card ss-btn-action")
         b.connect("clicked", lambda w: self.show("name_edit"))
         self.page.add(b)
@@ -407,9 +407,9 @@ class Panel(ScreenPanel):
             [
                 (_("Back"), lambda: self.show("wifi"), "outline"),
                 (_("Skip"), lambda: self.show("check"), "outline"),
-                (_("Rename"), self.ask_rename, "primary"),
+                (_("Renaming…") if self.renaming else _("Rename"), self.ask_rename, "primary"),
             ]
-        )[-1].set_sensitive(bool(self.new_name))
+        )[-1].set_sensitive(bool(self.new_name) and not self.renaming)
 
     def _got_own_ips(self, result):
         nets = ((result or {}).get("system_info") or {}).get("network") or {}
@@ -423,11 +423,12 @@ class Panel(ScreenPanel):
             self._show_other()
 
     def _show_other(self):
-        if self.other:
+        if self.other and os.uname().nodename == ss_hostname.DEFAULT:
             self.other_lbl.set_text(
-                _("Another printer already answers as {}. Give this one a name.").format(
-                    ss_hostname.DEFAULT + ".local"
-                )
+                _(
+                    "Another printer on your network already uses the name {}. Give this one "
+                    "its own name."
+                ).format(ss_hostname.DEFAULT)
             )
             self.other_lbl.show()
 
@@ -499,10 +500,14 @@ class Panel(ScreenPanel):
 
     def rename(self, host):
         self.renaming = True
+        if self.step == "name":
+            self.show("name")  # Rename turns into a grayed "Renaming…"
         ss_hostname.apply(host, lambda result: self._renamed(host, result))
 
     def _renamed(self, host, result):
         self.renaming = False
+        if result != "fail":
+            self.new_name = ""  # Back shows the new address, with Rename grayed out
         if result == "ok":
             self._screen.show_popup_message(
                 _("Renamed. Now reached at {}").format(host + ".local"), 1
@@ -511,7 +516,10 @@ class Panel(ScreenPanel):
             msg = _("Renamed. Restart the printer to reach it at {}").format(host + ".local")
             self._screen.show_popup_message(msg, 2)
         else:  # no polkit rule (older klipper-ui) or hostnamed failed: setup goes on
-            msg = _("Couldn't rename the printer. Update its software, then try again in Settings.")
+            msg = _(
+                "Couldn't rename the printer. Update its software, then try again in "
+                "Settings › Setup and tour."
+            )
             self._screen.show_popup_message(msg, 2)
         if self.step == "name":
             self.show("check")

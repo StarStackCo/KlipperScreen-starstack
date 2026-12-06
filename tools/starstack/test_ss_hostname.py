@@ -20,6 +20,7 @@ assert h.clean("Workshop 2") == "workshop-2"
 assert h.clean("  --Ünit__B!! ") == "nit-b"
 assert h.clean("starstack-s1-lab") == "lab"
 assert h.clean("---") == ""
+assert h.clean("StarStack S1") == "" and h.clean("starstack-s1") == ""
 long = h.full(h.clean("a" * 40 + "-" + "b" * 40))
 assert len(long) <= 63 and not long.endswith("-"), long
 assert h.full("") == "starstack-s1" and h.full("lab") == "starstack-s1-lab"
@@ -33,6 +34,7 @@ reply += b"\xc0\x0c" + struct.pack("!HHIH", 16, 1, 120, 2) + b"\x01x"
 assert h.answers(bytes(reply)) == ["192.168.0.243"], h.answers(bytes(reply))
 assert h.answers(bytes(reply[:-9])) == ["192.168.0.243"]  # cut short: what parsed
 assert h.answers(b"\x00\x07") == []
+assert h.answers(bytes(reply[: len(q) + 13])) == []  # A record with 1 of its 4 address bytes
 
 # check_other leaves this printer's own address out
 h.who_answers = lambda host, timeout=1.5: ["192.168.0.243", "192.168.0.50"]
