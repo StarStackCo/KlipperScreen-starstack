@@ -23,9 +23,11 @@ jobs:
       - name: Lint (upstream KlipperScreen rules from pyproject.toml, check only)
         run: ruff check screen.py ks_includes panels tools/starstack
       - name: Formatting of StarStack files (upstream files are left as upstream ships them)
-        run: ruff format --check ks_includes/starstack*.py panels/ss_*.py tools/starstack
+        run: ruff format --check ks_includes/starstack*.py ks_includes/ss_*.py panels/ss_*.py tools/starstack
       - name: STARSTACK-CHANGE markers balanced and documented
         run: python tools/starstack/check_markers.py
+      - name: StarStack unit checks (no GTK needed)
+        run: python tools/starstack/test_ss_hostname.py
       - name: Cache theme sources
         uses: actions/cache@v4
         with:

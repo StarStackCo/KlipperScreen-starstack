@@ -1,6 +1,7 @@
 # STARSTACK-ADDED: first power-up setup (FORK_CHANGES.md #60, klipper-ui D-114, D-137)
-# Welcome, time zone, Wi-Fi, self-check, tour, filament, first print; every step can be
-# skipped. Opens by itself once on a new printer (starstack.offer_setup) and from Settings.
+# Welcome, time zone, Wi-Fi, printer name (optional, #61), self-check, tour, filament, first
+# print; every step can be skipped. Opens by itself once on a new printer
+# (starstack.offer_setup) and from Settings.
 # Design: claude.ai canvas "First power-up and factory reset". The rail shows STOP only until the
 # tour, then its icons too (not tappable, highlighted by the tour); the step number shows above
 # each page instead of the canvas's step rail.
@@ -15,7 +16,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk
 
-from ks_includes import ss_probe_check
+from ks_includes import ss_hostname, ss_probe_check
 from ks_includes import starstack as ss
 from ks_includes.screen_panel import ScreenPanel
 
@@ -27,8 +28,14 @@ ZONES = [
     ("America/Anchorage", "Alaska"),
     ("Pacific/Honolulu", "Hawaii"),
 ]
-STEP_NO = {"time": 1, "wifi": 2, "check": 3, "tour": 4, "filament": 4, "print": 4}
-STEP_NAME = {"time": "Time", "wifi": "Wi-Fi", "check": "Self-check", "filament": "Filament"}
+STEP_NO = {"time": 1, "wifi": 2, "name": 2, "check": 3, "tour": 4, "filament": 4, "print": 4}
+STEP_NAME = {
+    "time": "Time",
+    "wifi": "Wi-Fi",
+    "name": "Printer name",
+    "check": "Self-check",
+    "filament": "Filament",
+}
 
 # Self-check (klipper-ui D-114): automatic plus questions, about 5 minutes
 CHECKS = [
@@ -189,6 +196,9 @@ class Panel(ScreenPanel):
         self.rail_show, self.rail_mark = False, None
         self.checking = False  # a self-check run is going (Start check until done/stop/fail)
         self.live = {}  # self-check: name -> live note (temperature while heating)
+        self.new_name = ""  # printer name step: the part after starstack-s1-, cleaned
+        self.other = None  # another printer answers as starstack-s1.local: None until checked
+        self.renaming = False
         self.page = ss.page_box(spacing=6)
         self.content.add(self.page)
         self.show(ss_step)
@@ -351,8 +361,8 @@ class Panel(ScreenPanel):
         self.actions(
             [
                 (_("Back"), lambda: self.show("time"), "outline"),
-                (_("Skip, no Wi-Fi"), lambda: self.skip("wifi", "check"), "outline"),
-                (_("Next"), lambda: self.go("wifi", "check"), "primary"),
+                (_("Skip, no Wi-Fi"), lambda: self.skip("wifi", "name"), "outline"),
+                (_("Next"), lambda: self.go("wifi", "name"), "primary"),
             ]
         )
 
@@ -372,6 +382,147 @@ class Panel(ScreenPanel):
     def open_wifi(self, *args):
         self.away = "wifi"
         ss._push(self._screen, "ss_network", title=_("Wi-Fi"), ss_done=True)
+
+    # ------------------------------------------------------------ 3b printer name (optional)
+    def page_name(self):
+        # optional: Skip isn't listed on the last page (user: only needed with 2+ printers)
+        self.head(_("Name this printer"), "name")
+        self.text(
+            _("Optional. Recommended if you have more than one StarStack printer on your network.")
+        )
+        self.other_lbl = self.text("", "ss-row-title ss-text-warning")
+        self.other_lbl.set_no_show_all(True)
+        current = os.uname().nodename
+        if current == ss_hostname.DEFAULT and self.other is None:
+            ss.request(self._screen, "machine.system_info", {}, self._got_own_ips)
+        self._show_other()
+        if self.new_name:
+            text, sub = self.new_name, ss_hostname.full(self.new_name) + ".local"
+        else:
+            text, sub = _("Type a name"), _("Address now:") + f" {current}.local"
+        b = ss.button(text, sub, css="ss-btn ss-btn-card ss-btn-action")
+        b.connect("clicked", lambda w: self.show("name_edit"))
+        self.page.add(b)
+        self.actions(
+            [
+                (_("Back"), lambda: self.show("wifi"), "outline"),
+                (_("Skip"), lambda: self.show("check"), "outline"),
+                (_("Renaming…") if self.renaming else _("Rename"), self.ask_rename, "primary"),
+            ]
+        )[-1].set_sensitive(bool(self.new_name) and not self.renaming)
+
+    def _got_own_ips(self, result):
+        nets = ((result or {}).get("system_info") or {}).get("network") or {}
+        own = [a.get("address") for info in nets.values() for a in info.get("ip_addresses", [])]
+        if own:  # without them this printer's own answer would look like another printer
+            ss_hostname.check_other(own, self._got_other)
+
+    def _got_other(self, other):
+        self.other = other
+        if self.step == "name":
+            self._show_other()
+
+    def _show_other(self):
+        if self.other and os.uname().nodename == ss_hostname.DEFAULT:
+            self.other_lbl.set_text(
+                _(
+                    "Another printer on your network already uses the name {}. Give this one "
+                    "its own name."
+                ).format(ss_hostname.DEFAULT)
+            )
+            self.other_lbl.show()
+
+    def page_name_edit(self):
+        # fits above the on-screen keyboard like the Wi-Fi password: one line, then one row
+        self.name_lbl = ss.label("", "ss-row-title", ellipsize=True)
+        self.page.add(self.name_lbl)
+        row = Gtk.Box(spacing=6)
+        row.pack_start(ss.label(ss_hostname.DEFAULT + "-", "ss-row-title"), False, False, 0)
+        self.name_entry = Gtk.Entry(hexpand=True)
+        self.name_entry.set_width_chars(6)
+        self.name_entry.set_max_length(ss_hostname.MAX_LEN)
+        self.name_entry.get_style_context().add_class("ss-console-entry")
+        self.name_entry.set_text(self.new_name)
+        self.name_entry.connect("changed", self._name_changed)
+        self.name_entry.connect("activate", self.name_done)
+        self.name_entry.connect("button-press-event", self._screen.show_keyboard)
+        self.name_entry.connect("touch-event", self._screen.show_keyboard)
+        row.pack_start(self.name_entry, True, True, 0)
+        for text, css, cb in (
+            (_("Cancel"), "outline", self.name_cancel),
+            (_("Done"), "primary", self.name_done),
+        ):
+            b = ss.button(text, css=f"ss-btn ss-btn-{css} ss-btn-mid")
+            b.set_hexpand(False)
+            b.set_size_request(80, 44)
+            b.connect("clicked", cb)
+            row.pack_start(b, False, False, 0)
+        self.page.add(row)
+        self._name_changed()
+        GLib.idle_add(self._name_keyboard)
+
+    def _name_keyboard(self):
+        if self.step == "name_edit":
+            self._screen.show_keyboard(entry=self.name_entry)
+            self.name_entry.grab_focus()
+        return False
+
+    def _name_changed(self, *args):
+        name = ss_hostname.clean(self.name_entry.get_text())
+        self.name_lbl.set_text(
+            _("Address:") + f" {ss_hostname.full(name)}.local"
+            if name
+            else _("Letters, numbers and hyphens")
+        )
+
+    def name_cancel(self, *args):
+        self._screen.remove_keyboard()
+        self.show("name")
+
+    def name_done(self, *args):
+        self.new_name = ss_hostname.clean(self.name_entry.get_text())
+        self.name_cancel()
+
+    def ask_rename(self):
+        if self.renaming or not self.new_name:
+            return
+        host = ss_hostname.full(self.new_name)
+        ss.confirm(
+            self._screen,
+            _("Rename this printer?"),
+            _(
+                "You'll reach it at {}. If you already added it in OrcaSlicer or saved its "
+                "address, change it there too."
+            ).format(host + ".local"),
+            _("Rename"),
+            lambda: self.rename(host),
+        )
+
+    def rename(self, host):
+        self.renaming = True
+        if self.step == "name":
+            self.show("name")  # Rename turns into a grayed "Renaming…"
+        ss_hostname.apply(host, lambda result: self._renamed(host, result))
+
+    def _renamed(self, host, result):
+        self.renaming = False
+        if result != "fail":
+            self.new_name = ""  # Back shows the new address, with Rename grayed out
+        if result == "ok":
+            self._screen.show_popup_message(
+                _("Renamed. Now reached at {}").format(host + ".local"), 1
+            )
+        elif result == "restart":
+            msg = _("Renamed. Restart the printer to reach it at {}").format(host + ".local")
+            self._screen.show_popup_message(msg, 2)
+        else:  # no polkit rule (older klipper-ui) or hostnamed failed: setup goes on
+            msg = _(
+                "Couldn't rename the printer. Update its software, then try again in "
+                "Settings › Setup and tour."
+            )
+            self._screen.show_popup_message(msg, 2)
+        if self.step == "name":
+            self.show("check")
 
     # ------------------------------------------------------------ 4 self-check
     def page_check(self):
@@ -394,7 +545,7 @@ class Panel(ScreenPanel):
         self.page.add(card)
         self.actions(
             [
-                (_("Back"), lambda: self.show("wifi"), "outline"),
+                (_("Back"), lambda: self.show("name"), "outline"),
                 (_("Skip"), lambda: self.skip("check", "tour"), "outline"),
                 (_("Start check"), self.start_check, "primary"),
             ]
@@ -935,6 +1086,8 @@ class Panel(ScreenPanel):
         # left by STOP's dialog, a print starting, Klipper stopping or the rail: no timer keeps
         # running, and a self-check turns its heaters and fan off (never a print's, see end_check)
         self.stop_timer()
+        if self.step == "name_edit":  # the keyboard sits in the shared content box
+            self.name_cancel()
         if self.checking and not self.away:
             self.end_check()
             self.show("check")
