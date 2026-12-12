@@ -1,4 +1,4 @@
-# STARSTACK-ADDED: checks for ks_includes/ss_fault.py (FORK_CHANGES.md #59). Run: python tests/test_ss_fault.py
+# STARSTACK-ADDED: checks for ks_includes/ss_fault.py (FORK_CHANGES.md #62). Run: python tests/test_ss_fault.py
 import builtins
 import os
 import sys

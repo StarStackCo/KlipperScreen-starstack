@@ -1,4 +1,4 @@
-# STARSTACK-ADDED: likely cause of a heater shutdown, for the stopped screen's Details (FORK_CHANGES.md #59)
+# STARSTACK-ADDED: likely cause of a heater shutdown, for the stopped screen's Details (FORK_CHANGES.md #62)
 # Klipper only says what it saw ("ADC out of range"). A sensor reading that jumps 10 °C or more in one
 # second, over and over, is a loose thermistor wire or connector: no heater can change temperature that
 # fast. Moonraker keeps a 1 s temperature history that survives the shutdown, so look in it. klippy.log's

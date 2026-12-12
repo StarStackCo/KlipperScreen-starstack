@@ -46,7 +46,7 @@ class Panel(ScreenPanel):
             )
         )
         self.details = ss.label(msg.strip(), "ss-btn-sub", wrap=True)
-        if fault:  # Moonraker's 1 s temperature history survives the shutdown (FORK_CHANGES.md #59)
+        if fault:  # Moonraker's 1 s temperature history survives the shutdown (FORK_CHANGES.md #62)
             ss.request(screen, "server.temperature_store", {}, lambda store: self.add_cause(msg, store))
         scroll = self._gtk.ScrolledWindow(steppers=False)
         scroll.set_vexpand(True)
