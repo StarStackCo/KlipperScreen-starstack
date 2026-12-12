@@ -20,6 +20,8 @@ SPEEDS = [
 # Installed nozzle (save_variables `nozzle_size`): PRINT_START refuses files sliced for another size
 # (klipper-ui D-106).
 NOZZLES = [0.25, 0.4, 0.5, 0.6, 0.8]
+# Bed mesh grid (save_variables `mesh_points`, default 3), read by BED_MESH_CALIBRATE.
+MESH_POINTS = [3, 4, 5]
 
 
 class Panel(ScreenPanel):
@@ -27,6 +29,7 @@ class Panel(ScreenPanel):
         super().__init__(screen, title)
         self.default_speed = None  # read from Klipper on activate
         self.nozzle = None
+        self.mesh_points = 3
         self.in_sub = False  # a sub-page is open: come back to the same Settings page
         page = ss.page_box(spacing=6)
         page.pack_start(ss.label(_("Settings"), "ss-page-title"), False, False, 0)
@@ -109,6 +112,12 @@ class Panel(ScreenPanel):
         for name, note, cb, ok in [
             (_("Default speed"), self.speed_label(), self.pick_speed, True),
             (_("Installed nozzle"), f"{self.nozzle or 0.4} mm", self.pick_nozzle, True),
+            (
+                _("Bed mesh points"),
+                f"{self.mesh_points}x{self.mesh_points}",
+                self.pick_mesh_points,
+                True,
+            ),
             *(
                 [(_("Hidden warnings"), str(len(hidden)), self.show_warnings, True)]
                 if hidden
@@ -222,11 +231,28 @@ class Panel(ScreenPanel):
             picked,
         )
 
+    def pick_mesh_points(self):
+        self.in_sub = True
+
+        def picked(n):
+            self.mesh_points = n
+            ss.gcode(self._screen, f"SET_MESH_POINTS N={n}")
+            self.build()
+
+        ss.choose(
+            self._screen,
+            _("Bed mesh points"),
+            [(n, f"{n}x{n}") for n in MESH_POINTS],
+            self.mesh_points,
+            picked,
+        )
+
     def _got_speed(self, status):
         variables = status.get("save_variables", {}).get("variables", {})
         var = variables.get("default_speed")
         self.default_speed = str(var).lower() if var else "normal"
         self.nozzle = variables.get("nozzle_size") or 0.4
+        self.mesh_points = variables.get("mesh_points") or 3
         self.build()
 
     def activate(self):

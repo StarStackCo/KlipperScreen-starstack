@@ -7,6 +7,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
+from ks_includes import ss_fault
 from ks_includes import starstack as ss
 from ks_includes.screen_panel import ScreenPanel
 
@@ -16,6 +17,7 @@ class Panel(ScreenPanel):
         super().__init__(screen, title)
         msg = ss_msg or ""
         canceled = ss.cancel_estop_recent()
+        fault = False  # a real shutdown: look for its likely cause
         if canceled:  # the cancel backstop, not a fault: it restarts by itself (klipper-ui D-116)
             headline = _("Print canceled")
             plain = _("It was waiting for a heater, so the printer restarts to stop it.")
@@ -26,6 +28,7 @@ class Panel(ScreenPanel):
             plain = _("Klipper could not start. This is usually a config or connection problem.")
         else:
             headline, plain = _("Printer stopped"), _("Klipper shut down to protect the printer.")
+            fault = True
         page = ss.page_box(spacing=8)
         page.get_style_context().add_class("ss-stopped")
         head = Gtk.Box(spacing=10)
@@ -43,6 +46,8 @@ class Panel(ScreenPanel):
             )
         )
         self.details = ss.label(msg.strip(), "ss-btn-sub", wrap=True)
+        if fault:  # Moonraker's 1 s temperature history survives the shutdown (FORK_CHANGES.md #59)
+            ss.request(screen, "server.temperature_store", {}, lambda store: self.add_cause(msg, store))
         scroll = self._gtk.ScrolledWindow(steppers=False)
         scroll.set_vexpand(True)
         scroll.add(self.details)
@@ -62,6 +67,11 @@ class Panel(ScreenPanel):
         page.add(row)
         self.content.add(page)
         self.content.show_all()
+
+    def add_cause(self, msg, store):
+        cause = ss_fault.likely_cause(msg, store)
+        if cause:
+            self.details.set_text(f"{cause}\n\n{msg.strip()}")
 
     @staticmethod
     def toggle_details(widget, scroll, spacer):
