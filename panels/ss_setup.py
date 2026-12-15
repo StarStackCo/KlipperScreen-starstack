@@ -101,8 +101,8 @@ TOUR = [
         "ss_home",
         [
             (
-                "Your newest file",
-                "Home shows it with a big Print button, and your last prints under Print again.",
+                "Print your newest file",
+                "Home shows it with a big Print button. Your last prints are under Print again.",
             ),
             ("While it prints", "Time left, finish time, speed, Pause and Cancel are on Home."),
         ],
