@@ -1048,7 +1048,7 @@ class Panel(ScreenPanel):
                 "to the extruder.\n"
                 "3. Tap Load filament. The printer will load PLA.\n"
                 "4. When the printer offers Grab or Load, tap it and keep pushing the filament "
-                "in until the extruder grabs it and you feel it pull."
+                "in until you feel it start to be pulled in."
             )
         )
         self.fil_lbl = self.text("", "ss-row-title ss-text-sky")
