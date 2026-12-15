@@ -62,9 +62,8 @@ FAILS = {
         "plugged in all the way.",
     ),
     "tap": (
-        "The probe didn't react",
-        "Tap the nozzle tip a little firmer, straight up. If it still doesn't react, turn the "
-        "printer off and check the cable to the toolhead.",
+        "The printer did not detect a tap",
+        "Click Try again and tap the nozzle tip again a bit firmer with the tip of the pliers.",
     ),
     "nozzle": (
         "Nozzle heater didn't warm up",
@@ -647,7 +646,7 @@ class Panel(ScreenPanel):
                 *skip,
                 (
                     _("No reaction"),
-                    lambda: self.check_result("tap", "fail", _("No tap seen")),
+                    lambda: self.check_result("tap", "fail", ""),
                     "outline",
                 ),
             ]
@@ -673,8 +672,8 @@ class Panel(ScreenPanel):
                 ).format(TAP_SAFE)
                 if hot
                 else _(
-                    "The nozzle is also the bed probe. Give its tip a light tap with your finger, "
-                    "to prove the probe works before anything moves."
+                    "The nozzle also works as the bed probe. Lightly tap its tip with your finger "
+                    "to confirm it works. Nothing moves until you do."
                 )
             )
             self.tap_state.set_text("" if hot else _("Waiting for your tap…"))
@@ -909,7 +908,8 @@ class Panel(ScreenPanel):
     def page_check_fail(self):
         title, what = (_(x) for x in FAILS[self.failed])
         self.page.add(ss.label("⚠  " + title, "ss-dialog-title ss-text-error", wrap=True))
-        self.text(self.results[self.failed][1])
+        if self.results[self.failed][1]:  # the measured detail, if any (the tap has none)
+            self.text(self.results[self.failed][1])
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         card.get_style_context().add_class("ss-card")
         card.add(ss.section(_("What to check")))
@@ -917,14 +917,23 @@ class Panel(ScreenPanel):
         if self.fresh:  # a new printer must pass every check (user): no skip, say who can help
             card.add(
                 ss.label(
-                    _("Still failing after you tried again? Contact StarStack support."),
+                    _(
+                        "Still failing after you tried again? "
+                        "Contact StarStack support at sam@starstack.com."
+                    ),
                     "ss-dialog-body",
                     wrap=True,
                 )
             )
         self.page.add(card)
         skip = [] if self.fresh else [(_("Skip this check"), self.skip_failed, "outline")]
-        self.actions(skip + [(_("Try again"), self.retry_failed, "primary")])
+        stop = [(_("Stop setup"), self.stop_setup, "outline")] if self.fresh else []
+        self.actions(stop + skip + [(_("Try again"), self.retry_failed, "primary")])
+
+    def stop_setup(self):
+        """Leave without finishing: setup_done stays unset, so it opens again at the next start."""
+        self.end_check()
+        self._screen.show_panel("ss_home", remove_all=True)
 
     def skip_failed(self):
         self.results[self.failed] = ("skip", "")
