@@ -583,7 +583,7 @@ class Panel(ScreenPanel):
         ok = all(5 <= x <= 300 for x in t)  # unplugged reads far below room temperature
         self.results["sensors"] = (
             "ok" if ok else "fail",
-            _("Nozzle") + f" {t[0]}°C, " + _("bed") + f" {t[1]}°C",
+            _("Nozzle") + f" {t[0]}°C, " + _("Bed") + f" {t[1]}°C",
         )
         self.next_check()
 
