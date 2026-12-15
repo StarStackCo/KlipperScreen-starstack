@@ -19,7 +19,7 @@ SCRIPT = os.path.expanduser("~/klipper-ui/scripts/probe_check.py")
 # What to fix after a failed check (user, klipper-ui D-141); translated when shown
 FAIL_TITLE = "Homing check failed"
 FIX = (
-    "1. Ensure the nozzle is clean and the bed is clean.\n"
+    "1. Ensure the nozzle and bed are clean.\n"
     "2. Ensure the toolhead wire is tightly secured at both ends."
 )
 _proc = None  # the running script, so a second run is refused and Stop can end it
