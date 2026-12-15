@@ -232,17 +232,14 @@ class Panel(ScreenPanel):
             nxt = _("Heat again")
         elif self.step == "heat" and load and self.grabbed:
             txt = (
-                _("Filament grabbed. Push the filament in until you feel it start to be pulled in.")
+                _("Push the filament in until you feel it start to be pulled in.")
                 + "\n"
                 + (
-                    _(
-                        "Then you can walk away. When the nozzle is hot, it loads and purges by "
-                        "itself."
-                    )
+                    _("When the nozzle is hot, it loads and purges by itself.")
                     if self.paused()
                     else _(
-                        "Then you can walk away. When the nozzle is hot, it loads and purges by "
-                        "itself, then the heater turns off."
+                        "When the nozzle is hot, it loads and purges by itself, then the heater "
+                        "turns off."
                     )
                 )
             )

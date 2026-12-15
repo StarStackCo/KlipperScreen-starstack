@@ -35,6 +35,7 @@ STEP_NAME = {
     "name": "Printer name",
     "check": "Self-check",
     "filament": "Filament",
+    "print": "First print",
 }
 
 # Self-check (klipper-ui D-114): automatic plus questions, about 5 minutes
