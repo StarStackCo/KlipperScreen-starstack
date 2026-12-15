@@ -1,21 +1,66 @@
-# STARSTACK-ADDED: checks for ks_includes/ss_fault.py (FORK_CHANGES.md #62). Run: python tests/test_ss_fault.py
+# STARSTACK-ADDED: checks for ks_includes/ss_fault.py (FORK_CHANGES.md #62)
+# Run: python tools/starstack/test_ss_fault.py
 import builtins
 import os
 import sys
 
 builtins._ = lambda s: s  # KlipperScreen installs gettext's _ at start-up
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from ks_includes import ss_fault as f  # noqa: E402
 
 CALM = [210.0 + (i % 2) * 0.4 for i in range(40)]
 
-# Real nozzle readings (S1 klippy.log Stats lines, 1 s apart, target 245) before two shutdowns, 2026-11-16
-ADC_RUN = [242.5, 242.7, 243.2, 242.4, 243.4, 243.2, 243.1, 218.9, 284.1, 283.3, 249.7, 243.0,
-           273.6, 261.5, 272.6, 265.5, 310.8]  # then "MCU shutdown: ADC out of range"
-HEATING_RUN = [245.3, 245.5, 245.3, 245.2, 245.3, 244.9, 245.4, 243.5, 225.6, 222.0, 240.5, 240.4,
-               238.5, 237.6, 227.4, 227.0, 230.2, 234.9, 234.3, 234.7, 218.5, 235.8, 238.7, 239.0,
-               233.3, 234.6, 234.2]  # then "Heater extruder not heating at expected rate"
+# Real nozzle readings (S1 klippy.log Stats lines, 1 s apart, target 245) before two shutdowns,
+# 2026-11-16
+ADC_RUN = [
+    242.5,
+    242.7,
+    243.2,
+    242.4,
+    243.4,
+    243.2,
+    243.1,
+    218.9,
+    284.1,
+    283.3,
+    249.7,
+    243.0,
+    273.6,
+    261.5,
+    272.6,
+    265.5,
+    310.8,
+]  # then "MCU shutdown: ADC out of range"
+HEATING_RUN = [
+    245.3,
+    245.5,
+    245.3,
+    245.2,
+    245.3,
+    244.9,
+    245.4,
+    243.5,
+    225.6,
+    222.0,
+    240.5,
+    240.4,
+    238.5,
+    237.6,
+    227.4,
+    227.0,
+    230.2,
+    234.9,
+    234.3,
+    234.7,
+    218.5,
+    235.8,
+    238.7,
+    239.0,
+    233.3,
+    234.6,
+    234.2,
+]  # then "Heater extruder not heating at expected rate"
 
 
 def store(temps, dev="extruder"):

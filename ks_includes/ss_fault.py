@@ -1,21 +1,28 @@
-# STARSTACK-ADDED: likely cause of a heater shutdown, for the stopped screen's Details (FORK_CHANGES.md #62)
-# Klipper only says what it saw ("ADC out of range"). A sensor reading that jumps 10 °C or more in one
-# second, over and over, is a loose thermistor wire or connector: no heater can change temperature that
-# fast. Moonraker keeps a 1 s temperature history that survives the shutdown, so look in it. klippy.log's
-# Stats lines are also 1 s apart, so reading the log would add no resolution (checked on the S1, 2026-11-16).
+# STARSTACK-ADDED: likely cause of a heater shutdown, for the stopped screen's Details
+# (FORK_CHANGES.md #62)
+# Klipper only says what it saw ("ADC out of range"). A sensor reading that jumps 10 °C or more in
+# one second, over and over, is a loose thermistor wire or connector: no heater can change
+# temperature that fast. Moonraker keeps a 1 s temperature history that survives the shutdown, so
+# look in it. klippy.log's Stats lines are also 1 s apart, so reading the log would add no
+# resolution (checked on the S1, 2026-11-16).
 # Pure functions: no GTK, no network. `_` is KlipperScreen's gettext builtin.
 
-# °C between two 1 s samples that the heater itself cannot do (the 40 W nozzle heats about 3 °C/s, the bed
-# about 0.5 °C/s). Starting values: tune from real shutdowns.
+# °C between two 1 s samples that the heater itself cannot do. Estimates (a 40 W nozzle heats
+# roughly 3 °C/s, the bed roughly 0.5 °C/s), not measured: tune from real shutdowns.
 JUMP_C = {"extruder": 10.0, "heater_bed": 5.0}
 WINDOW_S = 60  # only swings in the last minute before the stop count
 
 
 def find_swings(temps, jump, window=WINDOW_S):
-    """Sudden changes between two 1 s samples in the last `window` s: (count, from, to of the largest,
-    seconds before the stop of the latest), or None. temps is the history, oldest first."""
-    t = [x for x in (temps or [])[-window:] if x is not None]
-    swings = [(abs(t[i] - t[i - 1]), i) for i in range(1, len(t)) if abs(t[i] - t[i - 1]) >= jump]
+    """Sudden changes between two 1 s samples in the last `window` s: (count, from, to of the
+    largest, seconds before the stop of the latest), or None. temps is the history, oldest first.
+    A missing sample (None) breaks the pair, so two readings further apart than 1 s never count."""
+    t = list((temps or [])[-window:])
+    swings = [
+        (abs(t[i] - t[i - 1]), i)
+        for i in range(1, len(t))
+        if t[i] is not None and t[i - 1] is not None and abs(t[i] - t[i - 1]) >= jump
+    ]
     if not swings:
         return None
     _size, big = max(swings)
@@ -36,14 +43,18 @@ def likely_cause(msg, store):
         name = _("nozzle") if dev == "extruder" else _("bed")
         text = _("Likely cause: a loose or broken sensor wire.") + " "
         text += _(
-            "In the last minute the {name} temperature jumped {n} times by {j}°C or more in 1 second, "
-            "the biggest from {a}°C to {b}°C, the last {ago} s before the stop."
+            "In the last minute the {name} temperature jumped {n} times by {j}°C or more in "
+            "1 second, the biggest from {a}°C to {b}°C, the last {ago} s before the stop."
         ).format(name=name, n=count, j=round(jump), a=round(a), b=round(b), ago=ago)
-        text += " " + _("A heater cannot change that fast, so the readings were wrong, not the heater.")
+        text += " " + _(
+            "A heater cannot change that fast, so the readings were wrong, not the heater."
+        )
         if "adc out of range" in low:
             text += " " + _("Klipper stopped because a wrong reading went out of range.")
         elif "not heating at expected rate" in low:
-            text += " " + _("The false low readings kept the heater at full power until Klipper stopped it.")
+            text += " " + _(
+                "A false low reading can keep the heater at full power until Klipper stops it."
+            )
         text += "\n" + _(
             "Check the {name} thermistor plug at both ends and look for a cracked or pinched wire. "
             "Wiggle it while watching the temperature in Mainsail: a jump shows the bad spot."
@@ -51,12 +62,13 @@ def likely_cause(msg, store):
         return text
     if "adc out of range" in low:
         return _(
-            "Likely cause: a heater temperature reading went below its minimum or above its maximum. "
-            "Usually a thermistor wire that came loose or broke, or a plug that is not seated."
+            "Likely cause: a heater temperature reading went below its minimum or above its "
+            "maximum. Usually a thermistor wire that came loose or broke, or a plug that is not "
+            "seated."
         )
     if "not heating at expected rate" in low:
         return _(
-            "Likely cause: the heater did not warm up as fast as expected. Check the heater cartridge "
-            "wires and plug, and that the thermistor is seated in its block."
+            "Likely cause: the heater did not warm up as fast as expected. Check the heater "
+            "cartridge wires and plug, and that the thermistor is seated in its block."
         )
     return ""

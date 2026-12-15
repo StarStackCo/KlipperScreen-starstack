@@ -27,7 +27,7 @@ jobs:
       - name: STARSTACK-CHANGE markers balanced and documented
         run: python tools/starstack/check_markers.py
       - name: StarStack unit checks (no GTK needed)
-        run: python tools/starstack/test_ss_hostname.py
+        run: python tools/starstack/test_ss_hostname.py && python tools/starstack/test_ss_fault.py
       - name: Cache theme sources
         uses: actions/cache@v4
         with:

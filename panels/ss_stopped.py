@@ -2,6 +2,7 @@
 # (FORK_CHANGES.md #30, hook #8)
 # Replaces the stock splash for these two states only (STARSTACK-CHANGE #8 in screen.py).
 # Plain-language message + one confirmed "Restart printer" (FIRMWARE_RESTART); details on request.
+import logging
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -47,7 +48,12 @@ class Panel(ScreenPanel):
         )
         self.details = ss.label(msg.strip(), "ss-btn-sub", wrap=True)
         if fault:  # Moonraker's 1 s temperature history survives the shutdown (FORK_CHANGES.md #62)
-            ss.request(screen, "server.temperature_store", {}, lambda store: self.add_cause(msg, store))
+            ss.request(
+                screen,
+                "server.temperature_store",
+                {},
+                lambda store: self.add_cause(msg, store),
+            )
         scroll = self._gtk.ScrolledWindow(steppers=False)
         scroll.set_vexpand(True)
         scroll.add(self.details)
@@ -69,7 +75,15 @@ class Panel(ScreenPanel):
         self.content.show_all()
 
     def add_cause(self, msg, store):
-        cause = ss_fault.likely_cause(msg, store)
+        try:
+            cause = ss_fault.likely_cause(msg, store)
+        except (
+            TypeError,
+            KeyError,
+            AttributeError,
+        ):  # odd store data: the raw message is shown anyway
+            logging.exception("ss_fault: could not read the temperature history")
+            return
         if cause:
             self.details.set_text(f"{cause}\n\n{msg.strip()}")
 
