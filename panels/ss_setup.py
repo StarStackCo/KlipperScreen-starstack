@@ -289,8 +289,8 @@ class Panel(ScreenPanel):
         )
         self.text(
             _(
-                "About 15 minutes, then your first print. You can skip any step and come back to "
-                "it in Settings."
+                "The self checks take about 15 minutes. Then you'll load filament and start "
+                "your first print."
             )
         )
         self.actions(
