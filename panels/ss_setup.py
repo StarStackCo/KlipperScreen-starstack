@@ -583,7 +583,9 @@ class Panel(ScreenPanel):
         ok = all(5 <= x <= 300 for x in t)  # unplugged reads far below room temperature
         self.results["sensors"] = (
             "ok" if ok else "fail",
-            _("Nozzle") + f" {t[0]}°C, " + _("Bed") + f" {t[1]}°C",
+            _("Nozzle and bed sensors working")
+            if ok
+            else _("Nozzle") + f" {t[0]}°C, " + _("Bed") + f" {t[1]}°C",
         )
         self.next_check()
 
@@ -952,9 +954,9 @@ class Panel(ScreenPanel):
         bad = [n for n, _l in CHECKS if self.results.get(n, ("",))[0] != "ok"]
         self.page.add(
             ss.label(
-                ("✓  " + _("Self-tests complete"))
+                ("✓  " + _("Self-check complete"))
                 if not bad
-                else _("Self-tests complete, {} skipped").format(len(bad)),
+                else _("Self-check complete, {} skipped").format(len(bad)),
                 "ss-page-title",
             )
         )
@@ -965,12 +967,7 @@ class Panel(ScreenPanel):
             text = {"ok": note or _("OK"), "skip": _("skipped")}.get(state, note)
             row.pack_end(ss.label(text, "ss-muted", xalign=1.0), False, False, 0)
             self.page.add(row)
-        self.actions(
-            [
-                (_("Run it again"), self.start_check, "outline"),
-                (_("Next"), lambda: self.go("check", "tour"), "primary"),
-            ]
-        )
+        self.actions([(_("Next"), lambda: self.go("check", "tour"), "primary")])
         if bad and "check" not in self.skipped:
             self.skipped.append("check")
         elif not bad and "check" in self.skipped:
