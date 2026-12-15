@@ -239,7 +239,10 @@ class Panel(ScreenPanel):
                 + f" {self.mat}. "
                 + _("Heating the nozzle first.")
                 + "\n"
-                + _("To walk away: push the filament in until it stops, then tap Grab.")
+                + _(
+                    "When the printer offers Grab, tap it and keep pushing the filament in "
+                    "until the extruder grabs it and you feel it pull."
+                )
             )
             alt = _("Grab")
         elif self.step == "heat":
@@ -266,9 +269,10 @@ class Panel(ScreenPanel):
             txt = (
                 _("Nozzle is hot.")
                 + "\n"
-                + _("Push the filament in until it grips, or turn the extruder gear by hand.")
-                + " "
-                + _("Then tap Load.")
+                + _(
+                    "Tap Load, and keep pushing the filament in until the extruder grabs it "
+                    "and you feel it pull."
+                )
             )
             nxt = _("Load")
         elif self.step == "purge":

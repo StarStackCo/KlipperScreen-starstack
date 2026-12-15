@@ -683,7 +683,11 @@ class Panel(ScreenPanel):
     def _got_endstops(self, result):
         self.tap_busy = False
         if self.step == "check_tap" and (result or {}).get("stepper_z") == "TRIGGERED":
-            self.check_result("tap", "ok", _("You tapped it"))
+            self.check_result(
+                "tap",
+                "ok",
+                _("You tapped it. Don't touch the nozzle normally: it gets very hot."),
+            )
 
     def notice(self, title, body, key):
         """A short page before the printer heats or moves: OK goes on (user)."""
@@ -1005,8 +1009,12 @@ class Panel(ScreenPanel):
         self.head(_("Load filament"), "filament")
         self.text(
             _(
-                "Load the material you'll print with. PLA is the easiest for a first print. The "
-                "printer heats the nozzle and tells you what to do."
+                "1. Put the spool on the arm of the printer.\n"
+                "2. Feed the end in from the right side, into the white PTFE tube, all the way "
+                "to the extruder.\n"
+                "3. Tap Load filament and pick the material (PLA is easiest).\n"
+                "4. When the printer offers Grab or Load, tap it and keep pushing the filament "
+                "in until the extruder grabs it and you feel it pull."
             )
         )
         self.fil_lbl = self.text("", "ss-row-title ss-text-sky")
