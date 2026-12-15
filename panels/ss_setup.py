@@ -289,7 +289,7 @@ class Panel(ScreenPanel):
         )
         self.text(
             _(
-                "The self checks take about 15 minutes. Then you'll load filament and start "
+                "The self checks take about 5 minutes. Then you'll load filament and start "
                 "your first print."
             )
         )
