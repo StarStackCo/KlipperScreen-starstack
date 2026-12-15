@@ -100,7 +100,12 @@ def test_old_swing_ignored_and_bed_threshold():
 
 def test_missing_sample_breaks_the_pair():
     assert f.find_swings([200.0, None, 250.0], 10) is None  # 2 s apart, not a 1 s jump
-    assert f.find_swings([200.0, 250.0, None], 10) == (1, 200.0, 250.0, 2)  # a trailing gap counts as time
+    assert f.find_swings([200.0, 250.0, None], 10) == (
+        1,
+        200.0,
+        250.0,
+        2,
+    )  # a trailing gap counts as time
 
 
 if __name__ == "__main__":
