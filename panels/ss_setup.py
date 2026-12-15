@@ -86,6 +86,17 @@ FAILS = {
 # (translated when shown). The rail shows its icons but ignores taps until setup ends (user).
 TOUR = [
     (
+        "The buttons on the left",
+        None,
+        [
+            (
+                "Home, Print, Controls and Settings",
+                "On the left are the buttons for Home, Print, Controls and Settings, and STOP at "
+                "the bottom. This tour shows what each one is for.",
+            ),
+        ],
+    ),
+    (
         "Home",
         "ss_home",
         [
