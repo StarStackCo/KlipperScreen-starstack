@@ -111,11 +111,11 @@ TOUR = [
         "Print",
         "ss_print",
         [
-            ("Every file", "Print lists the files on the printer. Tap one to print it."),
+            ("See your files", "Print lists the files on the printer. Tap one to print it."),
             (
-                "Sending files",
-                "From OrcaSlicer: slice with the StarStack S1 profile and click Upload and "
-                "print. From a USB stick: plug it in and new files are copied over.",
+                "Add files",
+                "From OrcaSlicer: slice with the StarStack S1 profile, then click Upload and "
+                "print. From a USB stick: plug it in and the new files are copied over.",
             ),
         ],
     ),
