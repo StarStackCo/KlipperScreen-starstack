@@ -672,7 +672,7 @@ class Panel(ScreenPanel):
                 ).format(TAP_SAFE)
                 if hot
                 else _(
-                    "The nozzle also works as the bed probe. Lightly tap its tip with your finger "
+                    "The nozzle also works as the bed probe. Tap its tip with your finger "
                     "to confirm it works. Nothing moves until you do."
                 )
             )
