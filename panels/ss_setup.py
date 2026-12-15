@@ -1090,7 +1090,6 @@ class Panel(ScreenPanel):
             card.get_style_context().add_class("ss-card-hl")
             card.add(ss.label(ss.pretty_name(self.first), "ss-card-title", ellipsize=True))
             card.add(ss.label(sub, "ss-muted"))
-            card.add(ss.label(_("A quick check that everything prints well."), "ss-muted"))
             self.page.add(card)
             for item in (
                 _("Make sure the bed is clear"),
