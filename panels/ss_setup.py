@@ -900,6 +900,10 @@ class Panel(ScreenPanel):
 
     def show_fail(self, name):
         self.end_check()
+        if "z" in (self._printer.get_stat("toolhead", "homed_axes") or "") and not ss.is_printing(
+            self._printer
+        ):  # a failed probe leaves the nozzle at the bed: lift 10 mm before any retry heats it
+            ss.gcode(self._screen, "G91\nG1 Z10 F300\nG90")
         self.failed = name
         self.show("check_fail")
 
