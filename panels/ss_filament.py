@@ -16,9 +16,12 @@ from ks_includes.screen_panel import ScreenPanel
 
 
 class Panel(ScreenPanel):
-    def __init__(self, screen, title, ss_mode="load", ss_material=None, ss_then=None, **kwargs):
+    def __init__(
+        self, screen, title, ss_mode="load", ss_material=None, ss_then=None, ss_auto=None, **kwargs
+    ):
         super().__init__(screen, title)
         self.then = ss_then  # after Done (not Cancel): e.g. back to Print (D-090)
+        self.auto = ss_auto  # setup: load this material with no picker (user), if nothing is in
         self.change = ss_mode == "change"  # color change: unload, then load the same material
         # loading over a loaded filament: unload it first, then pick the new one. "swap" is Home's
         # Change filament, which starts the unload at once (user, klipper-ui D-126)
@@ -95,6 +98,9 @@ class Panel(ScreenPanel):
             self.render()
         elif self.mode == "load":
             self.loaded, self.checked = material, True
+            if self.auto and not material:
+                self.pick(None, self.auto)
+                return
             self.render()
 
     # ---- actions

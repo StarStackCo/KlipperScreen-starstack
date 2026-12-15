@@ -1043,15 +1043,18 @@ class Panel(ScreenPanel):
         self.head(_("Load filament"), "filament")
         self.text(
             _(
-                "1. Put the spool on the arm of the printer.\n"
+                "1. Put the spool of PLA on the arm of the printer.\n"
                 "2. Feed the end in from the right side, into the white PTFE tube, all the way "
                 "to the extruder.\n"
-                "3. Tap Load filament and pick the material (PLA is easiest).\n"
+                "3. Tap Load filament. The printer will load PLA.\n"
                 "4. When the printer offers Grab or Load, tap it and keep pushing the filament "
                 "in until the extruder grabs it and you feel it pull."
             )
         )
         self.fil_lbl = self.text("", "ss-row-title ss-text-sky")
+        skip = (
+            [] if self.fresh else [(_("Skip"), lambda: self.skip("filament", "print"), "outline")]
+        )
         ss.query_loaded_material(self._screen, self._got_loaded)
         load = ss.button(_("Load filament"), css="ss-btn ss-btn-primary ss-btn-action")
         load.connect("clicked", self.open_filament)
@@ -1059,7 +1062,7 @@ class Panel(ScreenPanel):
         self.actions(
             [
                 (_("Back"), lambda: self.show("tour"), "outline"),
-                (_("Skip"), lambda: self.skip("filament", "print"), "outline"),
+                *skip,
                 (_("Already loaded"), lambda: self.go("filament", "print"), "outline"),
             ]
         )
@@ -1070,7 +1073,7 @@ class Panel(ScreenPanel):
 
     def open_filament(self, *args):
         self.away = "filament"
-        ss._push(self._screen, "ss_filament", ss_mode="load")
+        ss._push(self._screen, "ss_filament", ss_mode="load", ss_auto="PLA")
 
     # ------------------------------------------------------------ 7 first print
     def page_print(self):
