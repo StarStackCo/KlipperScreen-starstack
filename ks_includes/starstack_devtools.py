@@ -4,6 +4,7 @@
 #   echo "click Load filament" > ~/.starstack_dev_cmd   press the first visible, enabled button
 #                                                       with that label
 #   echo "show ss_print"       > ~/.starstack_dev_cmd   open a page (like tapping the rail)
+#   echo "show ss_setup first" > ~/.starstack_dev_cmd   the setup as on a new printer (no skips)
 #   echo "back"                > ~/.starstack_dev_cmd   close the current pop-up
 # The result is written to ~/.starstack_dev_out. Remove ~/.starstack_dev and restart to disable.
 import logging
@@ -65,8 +66,11 @@ def _poll(screen):
 def _run(screen, cmd):
     verb, _sp, arg = cmd.partition(" ")
     if verb == "show":
-        screen.show_panel(arg, remove_all=True)
-        return f"ok show {arg}"
+        # "show ss_setup first" opens the setup as on a new printer (no skips)
+        arg, _sp, mode = arg.partition(" ")
+        kw = {"ss_first": True} if mode == "first" else {}
+        screen.show_panel(arg, remove_all=True, **kw)
+        return f"ok show {arg} {mode}".strip()
     if verb == "back":
         screen._menu_go_back()
         return "ok back"

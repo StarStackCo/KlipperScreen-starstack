@@ -189,7 +189,7 @@ class Panel(ScreenPanel):
         super().__init__(screen, title)
         # first power-up (offered by Home): every self-check must pass, nothing can be skipped.
         # Opened from Settings: the old Skip buttons stay (user, 2026-12-15)
-        self.first = ss_first
+        self.fresh = ss_first
         self.skipped = []  # step names the user skipped, listed on the last page
         self.results = {}  # self-check: name -> (state, note); state ok | fail | skip
         if getattr(self, "timer", None):  # re-init (Settings > Setup and tour): old timer off
@@ -301,7 +301,7 @@ class Panel(ScreenPanel):
 
     # ------------------------------------------------------------ 2 time zone and clock
     def page_time(self):
-        self.head(_("Where is this printer?"), "time")
+        self.head(_("What time zone is this printer in?"), "time")
         h24 = self._config.get_main_config().getboolean("24htime", True)
         zone = current_zone()
         grid = ss.grid(2, spacing=6)
@@ -315,10 +315,11 @@ class Panel(ScreenPanel):
             btns.append(b)
         ss.grid_add(grid, btns)
         self.page.add(grid)
+        skip = [] if self.fresh else [(_("Skip"), lambda: self.skip("time", "wifi"), "outline")]
         self.actions(
             [
                 (_("Back"), lambda: self.show("welcome"), "outline"),
-                (_("Skip"), lambda: self.skip("time", "wifi"), "outline"),
+                *skip,
                 (_("Next"), lambda: self.go("time", "wifi"), "primary"),
             ]
         )
@@ -546,7 +547,7 @@ class Panel(ScreenPanel):
         ):
             card.add(ss.label("✓  " + item, "ss-row-title", wrap=True))
         self.page.add(card)
-        skip = [] if self.first else [(_("Skip"), lambda: self.skip("check", "tour"), "outline")]
+        skip = [] if self.fresh else [(_("Skip"), lambda: self.skip("check", "tour"), "outline")]
         self.actions(
             [(_("Back"), lambda: self.show("name"), "outline")]
             + skip
@@ -626,7 +627,7 @@ class Panel(ScreenPanel):
         # short labels: three buttons share about 400 px ("Nothing happened" pushed the page wide)
         skip = (
             []
-            if self.first
+            if self.fresh
             else [(_("Skip"), lambda: self.check_result("tap", "skip", ""), "outline")]
         )
         *_rest, self.tap_none = self.actions(
@@ -902,7 +903,7 @@ class Panel(ScreenPanel):
         card.get_style_context().add_class("ss-card")
         card.add(ss.section(_("What to check")))
         card.add(ss.label(what, "ss-row-title", wrap=True))
-        if self.first:  # a new printer must pass every check (user): no skip, say who can help
+        if self.fresh:  # a new printer must pass every check (user): no skip, say who can help
             card.add(
                 ss.label(
                     _("Still failing after you tried again? Contact StarStack support."),
@@ -911,7 +912,7 @@ class Panel(ScreenPanel):
                 )
             )
         self.page.add(card)
-        skip = [] if self.first else [(_("Skip this check"), self.skip_failed, "outline")]
+        skip = [] if self.fresh else [(_("Skip this check"), self.skip_failed, "outline")]
         self.actions(skip + [(_("Try again"), self.retry_failed, "primary")])
 
     def skip_failed(self):
