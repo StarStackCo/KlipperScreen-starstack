@@ -3,6 +3,7 @@
 # Replaces the stock splash for these two states only (STARSTACK-CHANGE #8 in screen.py).
 # Plain-language message + one confirmed "Restart printer" (FIRMWARE_RESTART); details on request.
 import logging
+
 import gi
 
 gi.require_version("Gtk", "3.0")
