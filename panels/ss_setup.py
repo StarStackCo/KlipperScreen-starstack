@@ -135,8 +135,11 @@ TOUR = [
         "Settings",
         "ss_settings",
         [
-            ("Wi-Fi, updates, screen", "Wi-Fi, one-tap updates, screen sleep and the clock."),
-            ("Run this again", "Settings › Setup and tour runs this setup again."),
+            (
+                "Wi-Fi, updates and screen",
+                "Wi-Fi, printer firmware updates, screen sleep and the clock.",
+            ),
+            ("Run setup again", "Open Settings, then Setup and tour, to run this setup again."),
         ],
     ),
     (
