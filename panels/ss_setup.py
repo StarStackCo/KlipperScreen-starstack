@@ -356,7 +356,8 @@ class Panel(ScreenPanel):
         self.text(
             _(
                 "Wi-Fi lets you send prints from your computer and get printer firmware updates. "
-                "You can use an Ethernet cable instead, or print from a USB stick with no network."
+                "For Ethernet, just plug in a cable. With no network, you can still print from a "
+                "USB stick."
             )
         )
         self.net_lbl = self.text("", "ss-row-title ss-text-sky")
