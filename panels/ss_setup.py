@@ -544,17 +544,17 @@ class Panel(ScreenPanel):
         self.head(_("Self-check"), "check")
         self.text(
             _(
-                "The printer tests itself in about 5 minutes. It will ask you a couple of "
-                "questions, so stay close."
+                "The printer will now perform its self checks. In a moment you will tap the "
+                "nozzle and confirm the fans are spinning. It takes about 5 minutes."
             )
         )
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         card.get_style_context().add_class("ss-card")
         card.add(ss.section(_("Before you start")))
         for item in (
-            _("Remove packing material and tape"),
-            _("Nothing on the bed"),
-            _("Keep hands clear once it moves: the nozzle gets hot"),
+            _("Remove all packing material and tape"),
+            _("Ensure the bed is clear"),
+            _("Keep your hands away once the self checks start"),
         ):
             card.add(ss.label("✓  " + item, "ss-row-title", wrap=True))
         self.page.add(card)
