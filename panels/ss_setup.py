@@ -694,11 +694,7 @@ class Panel(ScreenPanel):
     def _got_endstops(self, result):
         self.tap_busy = False
         if self.step == "check_tap" and (result or {}).get("stepper_z") == "TRIGGERED":
-            self.check_result(
-                "tap",
-                "ok",
-                _("You tapped it. Don't touch the nozzle normally: it gets very hot."),
-            )
+            self.check_result("tap", "ok", _("You tapped it"))
 
     def notice(self, title, body, key):
         """A short page before the printer heats or moves: OK goes on (user)."""
@@ -721,10 +717,8 @@ class Panel(ScreenPanel):
         self.notice(
             ("✓ " + _("The probe works")) if tapped else _("Next: heating"),
             (_("It felt your tap.") + " " if tapped else "")
-            + _(
-                "Now the printer heats the nozzle to {}°C and warms the bed. Keep your hands "
-                "away from the nozzle."
-            ).format(PROBE_TEMP),
+            + (_("Don't normally touch the nozzle: it gets very hot.") + " " if tapped else "")
+            + _("Now the printer heats it to {}°C and warms the bed.").format(PROBE_TEMP),
             "heat",
         )
 
