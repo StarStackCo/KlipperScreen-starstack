@@ -581,7 +581,10 @@ class Panel(ScreenPanel):
         self.told = set()  # notice pages already OK'd this run ("heat", "home")
         t = [round(self.temp("extruder")), round(self.temp("heater_bed"))]
         ok = all(5 <= x <= 300 for x in t)  # unplugged reads far below room temperature
-        self.results["sensors"] = ("ok" if ok else "fail", f"{t[0]}°C, {t[1]}°C")
+        self.results["sensors"] = (
+            "ok" if ok else "fail",
+            _("Nozzle") + f" {t[0]}°C, " + _("bed") + f" {t[1]}°C",
+        )
         self.next_check()
 
     def next_check(self):
@@ -726,9 +729,10 @@ class Panel(ScreenPanel):
         self.notice(
             _("Next: homing"),
             _(
-                "The toolhead moves to its corners and the nozzle finds the bed, then finds it "
-                "again from higher and higher, up near the top (about 3 minutes). Watch the first "
-                "time it comes down: you'll be asked if it touched the bed. Keep your hands clear."
+                "The printer now moves the toolhead to its side limit, then lowers the nozzle "
+                "until it finds the bed. It then repeats this process from higher up. This takes "
+                "about 3 minutes.\nWatch the first time the nozzle comes down: you'll be asked if "
+                "it touched the bed. The nozzle is hot, so keep your hands clear."
             ),
             "home",
         )
