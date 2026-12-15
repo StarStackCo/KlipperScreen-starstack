@@ -402,7 +402,10 @@ class Panel(ScreenPanel):
         # optional: Skip isn't listed on the last page (user: only needed with 2+ printers)
         self.head(_("Name this printer"), "name")
         self.text(
-            _("Optional. Recommended if you have more than one StarStack printer on your network.")
+            _(
+                "Optional. Recommended if you have more than one StarStack printer on your "
+                "network. Renaming changes the address you use to reach the printer."
+            )
         )
         self.other_lbl = self.text("", "ss-row-title ss-text-warning")
         self.other_lbl.set_no_show_all(True)
