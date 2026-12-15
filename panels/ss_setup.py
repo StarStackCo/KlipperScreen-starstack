@@ -147,8 +147,8 @@ TOUR = [
         None,
         [
             (
-                "Bottom of the rail",
-                "Stops heaters, motors and the print at once. The print can't be resumed, so "
+                "The STOP button at the bottom",
+                "Stops the heaters, motors and print at once. The print can't be resumed, so "
                 "use it only if something is wrong.",
             ),
         ],
