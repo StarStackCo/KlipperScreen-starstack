@@ -355,8 +355,8 @@ class Panel(ScreenPanel):
         self.head(_("Connect to Wi-Fi"), "wifi")
         self.text(
             _(
-                "Needed to send prints from your computer and get updates. You can plug in an "
-                "Ethernet cable instead, or skip this and print from a USB stick."
+                "Wi-Fi lets you send prints from your computer and get updates. You can use an "
+                "Ethernet cable instead, or print from a USB stick with no network."
             )
         )
         self.net_lbl = self.text("", "ss-row-title ss-text-sky")
@@ -377,13 +377,13 @@ class Panel(ScreenPanel):
             return
         nets = ((result or {}).get("system_info") or {}).get("network") or {}
         ips = [
-            a.get("address")
+            (_("Wi-Fi") if iface.startswith("wl") else _("Ethernet")) + " · " + a.get("address")
             for iface, info in nets.items()
             if iface != "lo"
             for a in info.get("ip_addresses", [])
             if a.get("family") == "ipv4" and not a.get("is_link_local")
         ]
-        self.net_lbl.set_text(_("Connected") + f" · {ips[0]}" if ips else _("Not connected yet"))
+        self.net_lbl.set_text("\n".join(ips) if ips else _("Not connected yet"))
 
     def open_wifi(self, *args):
         self.away = "wifi"
