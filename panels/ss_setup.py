@@ -1093,10 +1093,21 @@ class Panel(ScreenPanel):
             card.add(ss.label(_("A quick check that everything prints well."), "ss-muted"))
             self.page.add(card)
             for item in (
-                _("Bed is clear"),
-                _("Thin layer of glue on the plate, so the print sticks"),
+                _("Make sure the bed is clear"),
+                _("Use the smooth side of the build plate"),
+                _("Put a thin layer of glue on the smooth plate so the PLA sticks well"),
             ):
                 self.page.add(ss.label("✓  " + item, "ss-row-title", wrap=True))
+            self.page.add(
+                ss.label(
+                    _(
+                        "PLA sticks best with glue as a buffer layer. Put on fresh glue every "
+                        "2 to 3 prints."
+                    ),
+                    "ss-muted",
+                    wrap=True,
+                )
+            )
             self.actions(
                 [
                     (_("Skip for now"), lambda: self.skip("print", "finished"), "outline"),
