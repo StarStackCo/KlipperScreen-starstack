@@ -718,7 +718,7 @@ class Panel(ScreenPanel):
             ("✓ " + _("The probe works")) if tapped else _("Next: heating"),
             (_("It felt your tap.") + " " if tapped else "")
             + (_("Don't normally touch the nozzle: it gets very hot.") + " " if tapped else "")
-            + _("Now the printer heats it to {}°C and warms the bed.").format(PROBE_TEMP),
+            + _("Now the printer heats the nozzle to {}°C and warms the bed.").format(PROBE_TEMP),
             "heat",
         )
 
