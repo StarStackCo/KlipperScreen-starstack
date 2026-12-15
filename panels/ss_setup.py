@@ -718,7 +718,7 @@ class Panel(ScreenPanel):
     def page_check_heat_ok(self):
         tapped = self.results.get("tap", ("",))[0] == "ok"
         self.notice(
-            ("✓ " + _("The probe works")) if tapped else _("Next: heating"),
+            ("✓ " + _("The probe works")) if tapped else _("Next: Heating"),
             (_("It felt your tap.") + " " if tapped else "")
             + (_("Don't normally touch the nozzle: it gets very hot.") + " " if tapped else "")
             + _("Now the printer heats the nozzle to {}°C and warms the bed.").format(PROBE_TEMP),
@@ -727,7 +727,7 @@ class Panel(ScreenPanel):
 
     def page_check_home_ok(self):
         self.notice(
-            _("Next: homing"),
+            _("Next: Homing"),
             _(
                 "The printer now moves the toolhead to its side limit, then lowers the nozzle "
                 "until it finds the bed. It then repeats this process from higher up. This takes "
@@ -880,7 +880,6 @@ class Panel(ScreenPanel):
         self.page.add(
             ss.label(_("Did the nozzle touch the bed the first time?"), "ss-done-title", wrap=True)
         )
-        self.text(_("If yes, Z rises near the top and finds the bed once more."))
         self.actions(
             [
                 (
@@ -890,6 +889,7 @@ class Panel(ScreenPanel):
                     ),
                     "outline",
                 ),
+                (_("Rerun test"), lambda: self.start_home(1), "outline"),
                 (_("Yes"), lambda: self.start_home(2), "primary"),
             ]
         )
