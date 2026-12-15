@@ -48,9 +48,11 @@ CHECKS = [
 ]
 PROBE_TEMP = 150  # NOZZLE_CLEAN clean_temp: G28 probes Z at this temperature anyway (B-19)
 NOZZLE_TIMEOUT = 180  # s to reach PROBE_TEMP - 3
-BED_TEST = 40  # °C target; passes once 5°C warmer than at the start
-BED_RISE = 5
-BED_TIMEOUT = 90
+BED_STEP = 15  # °C above where the bed starts: a bed still warm from a print still has to heat
+BED_RISE = 5  # passes once the bed is this much warmer than at the start
+BED_TIMEOUT = 120
+# after the self-check, Z first: the nozzle is still on the bed
+PARK = "G90\nG1 Z90 F600\nG1 X90 Y90 F6000"
 TAP_SAFE = 45  # °C: above this the page says wait instead of asking for a tap
 # what failed, and what to check (translated when shown)
 FAILS = {
@@ -183,8 +185,11 @@ def zone_now(zone, h24):
 
 
 class Panel(ScreenPanel):
-    def __init__(self, screen, title, ss_step="welcome", **kwargs):
+    def __init__(self, screen, title, ss_step="welcome", ss_first=False, **kwargs):
         super().__init__(screen, title)
+        # first power-up (offered by Home): every self-check must pass, nothing can be skipped.
+        # Opened from Settings: the old Skip buttons stay (user, 2026-12-15)
+        self.first = ss_first
         self.skipped = []  # step names the user skipped, listed on the last page
         self.results = {}  # self-check: name -> (state, note); state ok | fail | skip
         if getattr(self, "timer", None):  # re-init (Settings > Setup and tour): old timer off
@@ -445,9 +450,7 @@ class Panel(ScreenPanel):
         self.name_entry.set_text(self.new_name)
         self.name_entry.connect("changed", self._name_changed)
         self.name_entry.connect("activate", self.name_done)
-        self.name_entry.connect("button-press-event", self._screen.show_keyboard)
-        self.name_entry.connect("touch-event", self._screen.show_keyboard)
-        row.pack_start(self.name_entry, True, True, 0)
+        row.pack_start(ss.keyboard_entry(self._screen, self.name_entry), True, True, 0)
         for text, css, cb in (
             (_("Cancel"), "outline", self.name_cancel),
             (_("Done"), "primary", self.name_done),
@@ -543,12 +546,11 @@ class Panel(ScreenPanel):
         ):
             card.add(ss.label("✓  " + item, "ss-row-title", wrap=True))
         self.page.add(card)
+        skip = [] if self.first else [(_("Skip"), lambda: self.skip("check", "tour"), "outline")]
         self.actions(
-            [
-                (_("Back"), lambda: self.show("name"), "outline"),
-                (_("Skip"), lambda: self.skip("check", "tour"), "outline"),
-                (_("Start check"), self.start_check, "primary"),
-            ]
+            [(_("Back"), lambda: self.show("name"), "outline")]
+            + skip
+            + [(_("Start check"), self.start_check, "primary")]
         )
 
     def temp(self, heater):
@@ -581,6 +583,7 @@ class Panel(ScreenPanel):
         self.checking = todo is not None  # also after Skip / Try again on a failure page
         if todo is None:
             self.end_check()
+            self.park()
             self.show("check_done")
         elif todo == "tap":
             self.show("check_tap")
@@ -595,6 +598,13 @@ class Panel(ScreenPanel):
             self.show("check_home_ok")
         elif todo == "home":
             self.start_home()
+
+    def park(self):
+        """Self-check over: X90 Y90 Z90, clear of the bed, before the tour (user). Only if homed."""
+        if self._printer.get_stat("toolhead", "homed_axes") == "xyz" and not ss.is_printing(
+            self._printer
+        ):
+            ss.gcode(self._screen, PARK)
 
     def end_check(self):
         ss_probe_check.stop()  # stopped, failed or left: the homing script sends nothing more
@@ -614,10 +624,15 @@ class Panel(ScreenPanel):
         self.tap_temp = self.text("", "ss-row-title ss-text-sky")
         self.tap_state = self.text("", "ss-row-title ss-text-warning")
         # short labels: three buttons share about 400 px ("Nothing happened" pushed the page wide)
+        skip = (
+            []
+            if self.first
+            else [(_("Skip"), lambda: self.check_result("tap", "skip", ""), "outline")]
+        )
         *_rest, self.tap_none = self.actions(
             [
                 (_("Stop"), self.stop_check, "outline"),
-                (_("Skip"), lambda: self.check_result("tap", "skip", ""), "outline"),
+                *skip,
                 (
                     _("No reaction"),
                     lambda: self.check_result("tap", "fail", _("No tap seen")),
@@ -758,11 +773,12 @@ class Panel(ScreenPanel):
         self.live = {}
         self.heat_from = time.monotonic()
         self.bed_start = self.temp("heater_bed")
+        self.bed_target = min(round(self.bed_start) + BED_STEP, 100)
         cmds = []
         if "nozzle" not in self.results:
             cmds.append(f"M104 S{PROBE_TEMP}")
         if "bed" not in self.results:
-            cmds.append(f"M140 S{BED_TEST}")
+            cmds.append(f"M140 S{self.bed_target}")
         ss.gcode(self._screen, "\n".join(cmds))
         self.show("check_run")
         self.every(1000, self.tick_heat)
@@ -782,9 +798,9 @@ class Panel(ScreenPanel):
                 )
         if "bed" not in self.results:
             t = self.temp("heater_bed")
-            self.live["bed"] = f"{t:.0f}°C " + _("of") + f" {BED_TEST}°C"
+            self.live["bed"] = f"{t:.0f}°C " + _("of") + f" {self.bed_target}°C"
             if t >= self.bed_start + BED_RISE:
-                ss.gcode(self._screen, "M140 S0")  # it heats: no need to wait for 40°C
+                ss.gcode(self._screen, "M140 S0")  # it heats: no need to reach the target
                 self.results["bed"] = ("ok", _("Warmed to {:.0f}°C").format(t))
             elif took > BED_TIMEOUT:
                 ss.gcode(self._screen, "M140 S0")
@@ -882,13 +898,17 @@ class Panel(ScreenPanel):
         card.get_style_context().add_class("ss-card")
         card.add(ss.section(_("What to check")))
         card.add(ss.label(what, "ss-row-title", wrap=True))
+        if self.first:  # a new printer must pass every check (user): no skip, say who can help
+            card.add(
+                ss.label(
+                    _("Still failing after you tried again? Contact StarStack support."),
+                    "ss-dialog-body",
+                    wrap=True,
+                )
+            )
         self.page.add(card)
-        self.actions(
-            [
-                (_("Skip this check"), self.skip_failed, "outline"),
-                (_("Try again"), self.retry_failed, "primary"),
-            ]
-        )
+        skip = [] if self.first else [(_("Skip this check"), self.skip_failed, "outline")]
+        self.actions(skip + [(_("Try again"), self.retry_failed, "primary")])
 
     def skip_failed(self):
         self.results[self.failed] = ("skip", "")
