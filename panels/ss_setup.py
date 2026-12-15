@@ -361,7 +361,10 @@ class Panel(ScreenPanel):
             )
         )
         self.net_lbl = self.text("", "ss-row-title ss-text-sky")
-        ss.request(self._screen, "machine.system_info", {}, self._got_net)
+        self.poll_net()
+        self.every(
+            2000, self.poll_net
+        )  # a cable plugged in or pulled shows up (Moonraker refreshes about 1/s)
         b = ss.button(_("Choose a Wi-Fi network"), css="ss-btn ss-btn-card ss-btn-action")
         b.connect("clicked", self.open_wifi)
         self.page.add(b)
@@ -372,6 +375,10 @@ class Panel(ScreenPanel):
                 (_("Next"), lambda: self.go("wifi", "name"), "primary"),
             ]
         )
+
+    def poll_net(self):
+        ss.request(self._screen, "machine.system_info", {}, self._got_net)
+        return self.step == "wifi"
 
     def _got_net(self, result):
         if self.step != "wifi":
