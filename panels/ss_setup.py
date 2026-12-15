@@ -123,11 +123,11 @@ TOUR = [
         "Controls",
         "ss_controls",
         [
-            ("Temperatures, fan, moving", "Heat the nozzle and bed, run the fan, move the axes."),
+            ("Heat, fan and move", "Heat the nozzle and bed, run the fan and move the axes."),
             (
                 "Filament",
-                "Load, unload and change filament. The printer heats the nozzle, then tells "
-                "you what to do, and remembers what's loaded.",
+                "Load, unload or change filament. The printer heats the nozzle and tells you "
+                "what to do. It remembers what's loaded.",
             ),
         ],
     ),
