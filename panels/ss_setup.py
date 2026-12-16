@@ -156,7 +156,7 @@ TOUR = [
     ),
 ]
 # first print: a starter Benchy sliced with these, read from the file's settings block (user)
-FIRST_PRINT = ('filament_settings_id = "Overture PLA"', "print_settings_id = 0.20mm Balanced")
+FIRST_PRINT = ('filament_settings_id = "Hatchbox PLA"', "print_settings_id = 0.20mm Balanced")
 
 
 def pick_first(paths, gcodes_dir):
