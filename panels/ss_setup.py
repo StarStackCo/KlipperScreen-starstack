@@ -1130,12 +1130,14 @@ class Panel(ScreenPanel):
     # ------------------------------------------------------------ 8 finished
     def page_finished(self):
         self.page.add(ss.label(_("You're all set"), "ss-done-title"))
-        names = [_(STEP_NAME.get(s, "First print")) for s in self.skipped]
+        names = [_(STEP_NAME.get(s, "First print")) for s in self.skipped if s != "print"]
         self.text(
             _("Your printer is ready.")
             + (" " + _("You skipped: {}.").format(", ".join(names)) if names else "")
         )
-        self.text(_("Settings › Setup and tour runs any of these again."))
+        if "print" in self.skipped:
+            self.text(_("Your first print is waiting on Home."))
+        self.text(_("Open Settings, then Setup and tour, to run any of these again."))
         buttons = [(_("Go to Home"), self.finish, "primary")]
         if "wifi" in self.skipped:
             buttons.insert(0, (_("Set up Wi-Fi"), lambda: self.show("wifi"), "outline"))
