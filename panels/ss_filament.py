@@ -16,9 +16,12 @@ from ks_includes.screen_panel import ScreenPanel
 
 
 class Panel(ScreenPanel):
-    def __init__(self, screen, title, ss_mode="load", ss_material=None, ss_then=None, **kwargs):
+    def __init__(
+        self, screen, title, ss_mode="load", ss_material=None, ss_then=None, ss_auto=None, **kwargs
+    ):
         super().__init__(screen, title)
         self.then = ss_then  # after Done (not Cancel): e.g. back to Print (D-090)
+        self.auto = ss_auto  # setup: load this material with no picker (user), if nothing is in
         self.change = ss_mode == "change"  # color change: unload, then load the same material
         # loading over a loaded filament: unload it first, then pick the new one. "swap" is Home's
         # Change filament, which starts the unload at once (user, klipper-ui D-126)
@@ -30,6 +33,7 @@ class Panel(ScreenPanel):
         self.grabbed = False  # walk-away load: filament already pulled into the gears
         self.saw_target = False  # the nozzle heater was on: a later 0 means it timed out (D-117)
         self.unload_done = False  # the unload's moves have finished (D-117)
+        self.load_done = False  # the walk-away load and purge have finished
         self.loaded = None  # filled in asynchronously (save_variables query)
         self.checked = ss_mode != "load"  # load: material buttons only once we know nothing is in
         if ss_mode == "load" or (self.change and not ss_material):
@@ -95,6 +99,9 @@ class Panel(ScreenPanel):
             self.render()
         elif self.mode == "load":
             self.loaded, self.checked = material, True
+            if self.auto and not material:
+                self.pick(None, self.auto)
+                return
             self.render()
 
     # ---- actions
@@ -225,12 +232,15 @@ class Panel(ScreenPanel):
             nxt = _("Heat again")
         elif self.step == "heat" and load and self.grabbed:
             txt = (
-                _("Filament grabbed. You can walk away.")
+                _("Push the filament in until you feel it start to be pulled in.")
                 + "\n"
                 + (
-                    _("It loads and purges when the nozzle is hot.")
+                    _("When the nozzle is hot, it loads and purges by itself.")
                     if self.paused()
-                    else _("It loads and purges when the nozzle is hot, then turns the heater off.")
+                    else _(
+                        "When the nozzle is hot, it loads and purges by itself, then the heater "
+                        "turns off."
+                    )
                 )
             )
         elif self.step == "heat" and load:
@@ -239,7 +249,10 @@ class Panel(ScreenPanel):
                 + f" {self.mat}. "
                 + _("Heating the nozzle first.")
                 + "\n"
-                + _("To walk away: push the filament in until it stops, then tap Grab.")
+                + _(
+                    "Push the filament in, tap Grab, and keep pushing until you feel it start "
+                    "to be pulled in."
+                )
             )
             alt = _("Grab")
         elif self.step == "heat":
@@ -249,26 +262,47 @@ class Panel(ScreenPanel):
                 + _("Heating the nozzle first. This takes about a minute.")
             )
         elif self.step == "away":
-            txt = (
-                f"{self.mat} "
-                + _("is loading and purging.")
-                + "\n"
-                + (
-                    _("The heater stays on for the paused print.")
-                    if self.paused()
-                    else _("The heater turns off when it's done.")
+            if self.load_done:
+                txt = (
+                    f"{self.mat} "
+                    + _("is loaded.")
+                    + "\n"
+                    + _("Is the plastic coming out clean?")
+                    + " "
+                    + _("Tap Prime to push out more, or Done.")
+                    + (
+                        "\n"
+                        + _(
+                            "Remove the purged plastic from the bed. "
+                            "Don't touch the nozzle, it's hot."
+                        )
+                        if self.auto  # setup's first load only (user)
+                        else ""
+                    )
                 )
-                + " "
-                + _("Prime pushes out more if needed.")
-            )
-            alt, nxt = _("Prime"), _("Done")
+            else:
+                txt = (
+                    f"{self.mat} "
+                    + _("is loading and purging.")
+                    + "\n"
+                    + _("Wait for it to finish.")
+                    + " "
+                    + (
+                        _("The heater stays on for the paused print.")
+                        if self.paused()
+                        else _("The heater turns off by itself.")
+                    )
+                )
+            # no Prime while it loads: PURGE_MORE would queue behind the load and reheat after OFF=1
+            alt, nxt = (_("Prime") if self.load_done else None), _("Done")
         elif self.step == "ready":
             txt = (
                 _("Nozzle is hot.")
                 + "\n"
-                + _("Push the filament in until it grips, or turn the extruder gear by hand.")
-                + " "
-                + _("Then tap Load.")
+                + _(
+                    "Push the filament in, tap Load, and keep pushing until you feel it start to "
+                    "be pulled in."
+                )
             )
             nxt = _("Load")
         elif self.step == "purge":
@@ -325,7 +359,14 @@ class Panel(ScreenPanel):
                 ss.gcode(self._screen, "PURGE_MORE")
                 self.step = "purge"
             elif self.mode == "load" and self.grabbed:
-                ss.gcode(self._screen, f"LOAD_FILAMENT MATERIAL={self.mat} GRABBED=1 OFF=1")
+                self.load_done = False
+                # Moonraker answers when the load and purge have run: then say "loaded"
+                ss.request(
+                    self._screen,
+                    "printer.gcode.script",
+                    {"script": f"LOAD_FILAMENT MATERIAL={self.mat} GRABBED=1 OFF=1"},
+                    self._loaded_away,
+                )
                 self.step = "away"
             elif self.mode == "load":
                 self.step = "ready"
@@ -339,6 +380,11 @@ class Panel(ScreenPanel):
                     self._unloaded,
                 )
                 self.step = "unloaded"
+            self.render()
+
+    def _loaded_away(self, result):
+        if result is not None and self.step == "away":
+            self.load_done = True
             self.render()
 
     def _unloaded(self, result):
