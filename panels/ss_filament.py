@@ -270,6 +270,15 @@ class Panel(ScreenPanel):
                     + _("Is the plastic coming out clean?")
                     + " "
                     + _("Tap Prime to push out more, or Done.")
+                    + (
+                        "\n"
+                        + _(
+                            "Remove the purged plastic from the bed. "
+                            "Don't touch the nozzle, it's hot."
+                        )
+                        if self.auto  # setup's first load only (user)
+                        else ""
+                    )
                 )
             else:
                 txt = (
