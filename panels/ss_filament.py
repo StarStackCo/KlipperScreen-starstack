@@ -293,7 +293,8 @@ class Panel(ScreenPanel):
                         else _("The heater turns off by itself.")
                     )
                 )
-            alt, nxt = _("Prime"), _("Done")
+            # no Prime while it loads: PURGE_MORE would queue behind the load and reheat after OFF=1
+            alt, nxt = (_("Prime") if self.load_done else None), _("Done")
         elif self.step == "ready":
             txt = (
                 _("Nozzle is hot.")
