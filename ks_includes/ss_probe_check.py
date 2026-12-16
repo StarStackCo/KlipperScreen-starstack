@@ -1,6 +1,6 @@
 # STARSTACK-ADDED: probe check runner (FORK_CHANGES.md #59, klipper-ui D-141)
 # Runs klipper-ui's scripts/probe_check.py on the Pi: one Z home with the nozzle mid-bed, then the
-# screen asks whether it touched (klipper-ui D-NEW single-home). The script talks to Moonraker
+# screen asks whether it touched (klipper-ui D-200). The script talks to Moonraker
 # itself; this starts it, waits off the GTK thread and hands its JSON result back. One run at a
 # time; the setup self-check stops it when the check is stopped or left. Used by setup and by
 # Settings > Advanced > Probe check.
@@ -112,7 +112,6 @@ def after(screen, r):
         "",
         _("Yes, it touched"),
         lambda: ss.info(screen, "✓ " + _("Probe check passed"), ""),
-        no_label=_("Stop"),
         alt_label=_("No"),
         on_alt=lambda: fail(screen, _("The nozzle didn't reach the bed.")),
     )
