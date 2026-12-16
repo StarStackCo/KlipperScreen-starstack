@@ -1,5 +1,5 @@
 # STARSTACK-ADDED: printer name, for the setup's optional name step (FORK_CHANGES.md #61,
-# klipper-ui D-NEW hostnames).
+# klipper-ui D-183).
 # The default name is starstack-s1 (reached as starstack-s1.local); a second S1 on the same network
 # clashes, so setup offers starstack-s1-<name>. Renaming needs install.sh's polkit rule (hostname1
 # and restarting avahi-daemon, no password); without it the calls fail and setup carries on.

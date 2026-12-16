@@ -920,7 +920,9 @@ class Panel(ScreenPanel):
         if "z" in (self._printer.get_stat("toolhead", "homed_axes") or "") and not ss.is_printing(
             self._printer
         ):  # a failed probe leaves the nozzle at the bed: lift 10 mm before any retry heats it
-            ss.gcode(self._screen, "G91\nG1 Z10 F300\nG90")
+            # one absolute move (no G91 to be left on if Klipper rejects it), kept below the top
+            z = (self._printer.get_stat("toolhead", "position") or [0, 0, 0])[2]
+            ss.gcode(self._screen, f"G90\nG1 Z{min(z + 10, 150):.1f} F300")
         self.failed = name
         self.show("check_fail")
 
