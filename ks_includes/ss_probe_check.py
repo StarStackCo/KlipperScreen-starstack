@@ -99,8 +99,8 @@ def ask(screen):
         _("Run the probe check?"),
         _(
             "The nozzle heats to 150°C and the printer homes, then Z homes again from higher and "
-            "higher, up near the top, at the back left. Keep your hands clear. To stop it, use "
-            "STOP on the left."
+            "higher, up near the top, on the left side of the bed. Keep your hands clear. To "
+            "stop it, use STOP on the left."
         ),
         _("Run"),
         go,
