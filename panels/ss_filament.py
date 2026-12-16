@@ -299,8 +299,8 @@ class Panel(ScreenPanel):
                 _("Nozzle is hot.")
                 + "\n"
                 + _(
-                    "Tap Load, and keep pushing the filament in until you feel it start to be "
-                    "pulled in."
+                    "Push the filament in, tap Load, and keep pushing until you feel it start to "
+                    "be pulled in."
                 )
             )
             nxt = _("Load")
