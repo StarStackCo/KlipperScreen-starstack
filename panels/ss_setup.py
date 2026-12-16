@@ -1,6 +1,7 @@
 # STARSTACK-ADDED: first power-up setup (FORK_CHANGES.md #60, klipper-ui D-114, D-137)
-# Welcome, time zone, Wi-Fi, self-check, tour, filament, first print; every step can be
-# skipped. Opens by itself once on a new printer (starstack.offer_setup) and from Settings.
+# Welcome, time zone, Wi-Fi, printer name (optional, #61), self-check, tour, filament, first
+# print; every step can be skipped. Opens by itself once on a new printer
+# (starstack.offer_setup) and from Settings.
 # Design: claude.ai canvas "First power-up and factory reset". The rail shows STOP only until the
 # tour, then its icons too (not tappable, highlighted by the tour); the step number shows above
 # each page instead of the canvas's step rail.
@@ -15,7 +16,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk
 
-from ks_includes import ss_probe_check
+from ks_includes import ss_hostname, ss_probe_check
 from ks_includes import starstack as ss
 from ks_includes.screen_panel import ScreenPanel
 
@@ -27,8 +28,15 @@ ZONES = [
     ("America/Anchorage", "Alaska"),
     ("Pacific/Honolulu", "Hawaii"),
 ]
-STEP_NO = {"time": 1, "wifi": 2, "check": 3, "tour": 4, "filament": 4, "print": 4}
-STEP_NAME = {"time": "Time", "wifi": "Wi-Fi", "check": "Self-check", "filament": "Filament"}
+STEP_NO = {"time": 1, "wifi": 2, "name": 2, "check": 3, "tour": 4, "filament": 4, "print": 4}
+STEP_NAME = {
+    "time": "Time",
+    "wifi": "Wi-Fi",
+    "name": "Printer name",
+    "check": "Self-check",
+    "filament": "Filament",
+    "print": "First print",
+}
 
 # Self-check (klipper-ui D-114): automatic plus questions, about 5 minutes
 CHECKS = [
@@ -41,9 +49,11 @@ CHECKS = [
 ]
 PROBE_TEMP = 150  # NOZZLE_CLEAN clean_temp: G28 probes Z at this temperature anyway (B-19)
 NOZZLE_TIMEOUT = 180  # s to reach PROBE_TEMP - 3
-BED_TEST = 40  # °C target; passes once 5°C warmer than at the start
-BED_RISE = 5
-BED_TIMEOUT = 90
+BED_STEP = 15  # °C above where the bed starts: a bed still warm from a print still has to heat
+BED_RISE = 5  # passes once the bed is this much warmer than at the start
+BED_TIMEOUT = 120
+# after the self-check, Z first: the nozzle is still on the bed
+PARK = "G90\nG1 Z90 F600\nG1 X90 Y90 F6000"
 TAP_SAFE = 45  # °C: above this the page says wait instead of asking for a tap
 # what failed, and what to check (translated when shown)
 FAILS = {
@@ -53,9 +63,8 @@ FAILS = {
         "plugged in all the way.",
     ),
     "tap": (
-        "The probe didn't react",
-        "Tap the nozzle tip a little firmer, straight up. If it still doesn't react, turn the "
-        "printer off and check the cable to the toolhead.",
+        "The printer did not detect a tap",
+        "Click Try again and tap the nozzle tip again a bit firmer with the tip of the pliers.",
     ),
     "nozzle": (
         "Nozzle heater didn't warm up",
@@ -74,16 +83,27 @@ FAILS = {
     # homing runs klipper-ui's probe check (D-141); its fix steps are the user's
     "home": (ss_probe_check.FAIL_TITLE, ss_probe_check.FIX),
 }
-# 5 tour pages, in rail order: title, the rail button it highlights, (heading, text) cards
+# 6 tour pages, in rail order: title, the rail button it highlights, (heading, text) cards
 # (translated when shown). The rail shows its icons but ignores taps until setup ends (user).
 TOUR = [
+    (
+        "Navigation Buttons",
+        None,
+        [
+            (
+                "Home, Print, Controls and Settings",
+                "On the left are the buttons for Home, Print, Controls and Settings, and STOP at "
+                "the bottom. This tour shows what each one is for.",
+            ),
+        ],
+    ),
     (
         "Home",
         "ss_home",
         [
             (
-                "Your newest file",
-                "Home shows it with a big Print button, and your last prints under Print again.",
+                "Print your newest file",
+                "Home shows it with a big Print button. Your last prints are under Print again.",
             ),
             ("While it prints", "Time left, finish time, speed, Pause and Cancel are on Home."),
         ],
@@ -92,11 +112,11 @@ TOUR = [
         "Print",
         "ss_print",
         [
-            ("Every file", "Print lists the files on the printer. Tap one to print it."),
+            ("See your files", "Print lists the files on the printer. Tap one to print it."),
             (
-                "Sending files",
-                "From OrcaSlicer: slice with the StarStack S1 profile and click Upload and "
-                "print. From a USB stick: plug it in and new files are copied over.",
+                "Add files",
+                "From OrcaSlicer: slice with the StarStack S1 profile, then click Upload and "
+                "print. From a USB stick: plug it in and the new files are copied over.",
             ),
         ],
     ),
@@ -104,11 +124,11 @@ TOUR = [
         "Controls",
         "ss_controls",
         [
-            ("Temperatures, fan, moving", "Heat the nozzle and bed, run the fan, move the axes."),
+            ("Heat, fan and move", "Heat the nozzle and bed, run the fan and move the axes."),
             (
                 "Filament",
-                "Load, unload and change filament. The printer heats the nozzle, then tells "
-                "you what to do, and remembers what's loaded.",
+                "Load, unload or change filament. The printer heats the nozzle and tells you "
+                "what to do. It remembers what's loaded.",
             ),
         ],
     ),
@@ -116,8 +136,11 @@ TOUR = [
         "Settings",
         "ss_settings",
         [
-            ("Wi-Fi, updates, screen", "Wi-Fi, one-tap updates, screen sleep and the clock."),
-            ("Run this again", "Settings › Setup and tour runs this setup again."),
+            (
+                "Wi-Fi, updates and screen",
+                "Wi-Fi, printer firmware updates, screen sleep and the clock.",
+            ),
+            ("Run setup again", "Open Settings, then Setup and tour, to run this setup again."),
         ],
     ),
     (
@@ -125,15 +148,15 @@ TOUR = [
         None,
         [
             (
-                "Bottom of the rail",
-                "Stops heaters, motors and the print at once. The print can't be resumed, so "
+                "The STOP button at the bottom",
+                "Stops the heaters, motors and print at once. The print can't be resumed, so "
                 "use it only if something is wrong.",
             ),
         ],
     ),
 ]
 # first print: a starter Benchy sliced with these, read from the file's settings block (user)
-FIRST_PRINT = ('filament_settings_id = "Overture PLA"', "print_settings_id = 0.20mm Balanced")
+FIRST_PRINT = ('filament_settings_id = "Hatchbox PLA"', "print_settings_id = 0.20mm Balanced")
 
 
 def pick_first(paths, gcodes_dir):
@@ -176,8 +199,11 @@ def zone_now(zone, h24):
 
 
 class Panel(ScreenPanel):
-    def __init__(self, screen, title, ss_step="welcome", **kwargs):
+    def __init__(self, screen, title, ss_step="welcome", ss_first=False, **kwargs):
         super().__init__(screen, title)
+        # first power-up (offered by Home): every self-check must pass, nothing can be skipped.
+        # Opened from Settings: the old Skip buttons stay (user, 2026-12-15)
+        self.fresh = ss_first
         self.skipped = []  # step names the user skipped, listed on the last page
         self.results = {}  # self-check: name -> (state, note); state ok | fail | skip
         if getattr(self, "timer", None):  # re-init (Settings > Setup and tour): old timer off
@@ -189,6 +215,9 @@ class Panel(ScreenPanel):
         self.rail_show, self.rail_mark = False, None
         self.checking = False  # a self-check run is going (Start check until done/stop/fail)
         self.live = {}  # self-check: name -> live note (temperature while heating)
+        self.new_name = ""  # printer name step: the part after starstack-s1-, cleaned
+        self.other = None  # another printer answers as starstack-s1.local: None until checked
+        self.renaming = False
         self.page = ss.page_box(spacing=6)
         self.content.add(self.page)
         self.show(ss_step)
@@ -274,8 +303,8 @@ class Panel(ScreenPanel):
         )
         self.text(
             _(
-                "About 15 minutes, then your first print. You can skip any step and come back to "
-                "it in Settings."
+                "The self checks take about 5 minutes. Then you'll load filament and start "
+                "your first print."
             )
         )
         self.actions(
@@ -286,7 +315,7 @@ class Panel(ScreenPanel):
 
     # ------------------------------------------------------------ 2 time zone and clock
     def page_time(self):
-        self.head(_("Where is this printer?"), "time")
+        self.head(_("What time zone is this printer in?"), "time")
         h24 = self._config.get_main_config().getboolean("24htime", True)
         zone = current_zone()
         grid = ss.grid(2, spacing=6)
@@ -300,10 +329,11 @@ class Panel(ScreenPanel):
             btns.append(b)
         ss.grid_add(grid, btns)
         self.page.add(grid)
+        skip = [] if self.fresh else [(_("Skip"), lambda: self.skip("time", "wifi"), "outline")]
         self.actions(
             [
                 (_("Back"), lambda: self.show("welcome"), "outline"),
-                (_("Skip"), lambda: self.skip("time", "wifi"), "outline"),
+                *skip,
                 (_("Next"), lambda: self.go("time", "wifi"), "primary"),
             ]
         )
@@ -339,65 +369,214 @@ class Panel(ScreenPanel):
         self.head(_("Connect to Wi-Fi"), "wifi")
         self.text(
             _(
-                "Needed to send prints from your computer and get updates. You can plug in an "
-                "Ethernet cable instead, or skip this and print from a USB stick."
+                "Wi-Fi lets you send prints from your computer and get printer firmware updates. "
+                "For Ethernet, just plug in a cable. With no network, you can still print from a "
+                "USB stick."
             )
         )
         self.net_lbl = self.text("", "ss-row-title ss-text-sky")
-        ss.request(self._screen, "machine.system_info", {}, self._got_net)
+        self.poll_net()
+        self.every(
+            2000, self.poll_net
+        )  # a cable plugged in or pulled shows up (Moonraker refreshes about 1/s)
         b = ss.button(_("Choose a Wi-Fi network"), css="ss-btn ss-btn-card ss-btn-action")
         b.connect("clicked", self.open_wifi)
         self.page.add(b)
         self.actions(
             [
                 (_("Back"), lambda: self.show("time"), "outline"),
-                (_("Skip, no Wi-Fi"), lambda: self.skip("wifi", "check"), "outline"),
-                (_("Next"), lambda: self.go("wifi", "check"), "primary"),
+                (_("Skip, no Wi-Fi"), lambda: self.skip("wifi", "name"), "outline"),
+                (_("Next"), lambda: self.go("wifi", "name"), "primary"),
             ]
         )
+
+    def poll_net(self):
+        ss.request(self._screen, "machine.system_info", {}, self._got_net)
+        return self.step == "wifi"
 
     def _got_net(self, result):
         if self.step != "wifi":
             return
         nets = ((result or {}).get("system_info") or {}).get("network") or {}
         ips = [
-            a.get("address")
+            (_("Wi-Fi") if iface.startswith("wl") else _("Ethernet")) + " · " + a.get("address")
             for iface, info in nets.items()
             if iface != "lo"
             for a in info.get("ip_addresses", [])
             if a.get("family") == "ipv4" and not a.get("is_link_local")
         ]
-        self.net_lbl.set_text(_("Connected") + f" · {ips[0]}" if ips else _("Not connected yet"))
+        self.net_lbl.set_text("\n".join(ips) if ips else _("Not connected yet"))
 
     def open_wifi(self, *args):
         self.away = "wifi"
         ss._push(self._screen, "ss_network", title=_("Wi-Fi"), ss_done=True)
+
+    # ------------------------------------------------------------ 3b printer name (optional)
+    def page_name(self):
+        # optional: Skip isn't listed on the last page (user: only needed with 2+ printers)
+        self.head(_("Name this printer"), "name")
+        self.text(
+            _(
+                "Optional. Recommended if you have more than one StarStack printer on your "
+                "network. Renaming changes the address you use to reach the printer."
+            )
+        )
+        self.other_lbl = self.text("", "ss-row-title ss-text-warning")
+        self.other_lbl.set_no_show_all(True)
+        current = os.uname().nodename
+        if current == ss_hostname.DEFAULT and self.other is None:
+            ss.request(self._screen, "machine.system_info", {}, self._got_own_ips)
+        self._show_other()
+        if self.new_name:
+            text, sub = self.new_name, ss_hostname.full(self.new_name) + ".local"
+        else:
+            text, sub = _("Type a name"), _("Address now:") + f" {current}.local"
+        b = ss.button(text, sub, css="ss-btn ss-btn-card ss-btn-action")
+        b.connect("clicked", lambda w: self.show("name_edit"))
+        self.page.add(b)
+        self.actions(
+            [
+                (_("Back"), lambda: self.show("wifi"), "outline"),
+                (_("Skip"), lambda: self.show("check"), "outline"),
+                (_("Renaming…") if self.renaming else _("Rename"), self.ask_rename, "primary"),
+            ]
+        )[-1].set_sensitive(bool(self.new_name) and not self.renaming)
+
+    def _got_own_ips(self, result):
+        nets = ((result or {}).get("system_info") or {}).get("network") or {}
+        own = [a.get("address") for info in nets.values() for a in info.get("ip_addresses", [])]
+        if own:  # without them this printer's own answer would look like another printer
+            ss_hostname.check_other(own, self._got_other)
+
+    def _got_other(self, other):
+        self.other = other
+        if self.step == "name":
+            self._show_other()
+
+    def _show_other(self):
+        if self.other and os.uname().nodename == ss_hostname.DEFAULT:
+            self.other_lbl.set_text(
+                _(
+                    "Another printer on your network already uses the name {}. Give this one "
+                    "its own name."
+                ).format(ss_hostname.DEFAULT)
+            )
+            self.other_lbl.show()
+
+    def page_name_edit(self):
+        # fits above the on-screen keyboard like the Wi-Fi password: one line, then one row
+        self.name_lbl = ss.label("", "ss-row-title", ellipsize=True)
+        self.page.add(self.name_lbl)
+        row = Gtk.Box(spacing=6)
+        row.pack_start(ss.label(ss_hostname.DEFAULT + "-", "ss-row-title"), False, False, 0)
+        self.name_entry = Gtk.Entry(hexpand=True)
+        self.name_entry.set_width_chars(6)
+        self.name_entry.set_max_length(ss_hostname.MAX_LEN)
+        self.name_entry.get_style_context().add_class("ss-console-entry")
+        self.name_entry.set_text(self.new_name)
+        self.name_entry.connect("changed", self._name_changed)
+        self.name_entry.connect("activate", self.name_done)
+        row.pack_start(ss.keyboard_entry(self._screen, self.name_entry), True, True, 0)
+        for text, css, cb in (
+            (_("Cancel"), "outline", self.name_cancel),
+            (_("Done"), "primary", self.name_done),
+        ):
+            b = ss.button(text, css=f"ss-btn ss-btn-{css} ss-btn-mid")
+            b.set_hexpand(False)
+            b.set_size_request(80, 44)
+            b.connect("clicked", cb)
+            row.pack_start(b, False, False, 0)
+        self.page.add(row)
+        self._name_changed()
+        GLib.idle_add(self._name_keyboard)
+
+    def _name_keyboard(self):
+        if self.step == "name_edit":
+            self._screen.show_keyboard(entry=self.name_entry)
+            self.name_entry.grab_focus()
+        return False
+
+    def _name_changed(self, *args):
+        name = ss_hostname.clean(self.name_entry.get_text())
+        self.name_lbl.set_text(
+            _("Address:") + f" {ss_hostname.full(name)}.local"
+            if name
+            else _("Letters, numbers and hyphens")
+        )
+
+    def name_cancel(self, *args):
+        self._screen.remove_keyboard()
+        self.show("name")
+
+    def name_done(self, *args):
+        self.new_name = ss_hostname.clean(self.name_entry.get_text())
+        self.name_cancel()
+
+    def ask_rename(self):
+        if self.renaming or not self.new_name:
+            return
+        host = ss_hostname.full(self.new_name)
+        ss.confirm(
+            self._screen,
+            _("Rename this printer?"),
+            _(
+                "You'll reach it at {}. If you already added it in OrcaSlicer or saved its "
+                "address, change it there too."
+            ).format(host + ".local"),
+            _("Rename"),
+            lambda: self.rename(host),
+        )
+
+    def rename(self, host):
+        self.renaming = True
+        if self.step == "name":
+            self.show("name")  # Rename turns into a grayed "Renaming…"
+        ss_hostname.apply(host, lambda result: self._renamed(host, result))
+
+    def _renamed(self, host, result):
+        self.renaming = False
+        if result != "fail":
+            self.new_name = ""  # Back shows the new address, with Rename grayed out
+        if result == "ok":
+            self._screen.show_popup_message(
+                _("Renamed. Now reached at {}").format(host + ".local"), 1
+            )
+        elif result == "restart":
+            msg = _("Renamed. Restart the printer to reach it at {}").format(host + ".local")
+            self._screen.show_popup_message(msg, 2)
+        else:  # no polkit rule (older klipper-ui) or hostnamed failed: setup goes on
+            msg = _(
+                "Couldn't rename the printer. Update its software, then try again in "
+                "Settings › Setup and tour."
+            )
+            self._screen.show_popup_message(msg, 2)
+        if self.step == "name":
+            self.show("check")
 
     # ------------------------------------------------------------ 4 self-check
     def page_check(self):
         self.head(_("Self-check"), "check")
         self.text(
             _(
-                "The printer tests itself in about 5 minutes. It will ask you a couple of "
-                "questions, so stay close."
+                "The printer will now perform its self checks. In a moment you will tap the "
+                "nozzle and confirm the fans are spinning. It takes about 5 minutes."
             )
         )
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         card.get_style_context().add_class("ss-card")
         card.add(ss.section(_("Before you start")))
         for item in (
-            _("Remove packing material and tape"),
-            _("Nothing on the bed"),
-            _("Keep hands clear once it moves: the nozzle gets hot"),
+            _("Remove all packing material and tape"),
+            _("Ensure the bed is clear"),
+            _("Keep your hands away once the self checks start"),
         ):
             card.add(ss.label("✓  " + item, "ss-row-title", wrap=True))
         self.page.add(card)
+        skip = [] if self.fresh else [(_("Skip"), lambda: self.skip("check", "tour"), "outline")]
         self.actions(
-            [
-                (_("Back"), lambda: self.show("wifi"), "outline"),
-                (_("Skip"), lambda: self.skip("check", "tour"), "outline"),
-                (_("Start check"), self.start_check, "primary"),
-            ]
+            [(_("Back"), lambda: self.show("name"), "outline")]
+            + skip
+            + [(_("Start check"), self.start_check, "primary")]
         )
 
     def temp(self, heater):
@@ -417,7 +596,12 @@ class Panel(ScreenPanel):
         self.told = set()  # notice pages already OK'd this run ("heat", "home")
         t = [round(self.temp("extruder")), round(self.temp("heater_bed"))]
         ok = all(5 <= x <= 300 for x in t)  # unplugged reads far below room temperature
-        self.results["sensors"] = ("ok" if ok else "fail", f"{t[0]}°C, {t[1]}°C")
+        self.results["sensors"] = (
+            "ok" if ok else "fail",
+            _("Nozzle and bed sensors working")
+            if ok
+            else _("Nozzle") + f" {t[0]}°C, " + _("Bed") + f" {t[1]}°C",
+        )
         self.next_check()
 
     def next_check(self):
@@ -430,6 +614,7 @@ class Panel(ScreenPanel):
         self.checking = todo is not None  # also after Skip / Try again on a failure page
         if todo is None:
             self.end_check()
+            self.park()
             self.show("check_done")
         elif todo == "tap":
             self.show("check_tap")
@@ -444,6 +629,13 @@ class Panel(ScreenPanel):
             self.show("check_home_ok")
         elif todo == "home":
             self.start_home()
+
+    def park(self):
+        """Self-check over: X90 Y90 Z90, clear of the bed, before the tour (user). Only if homed."""
+        if self._printer.get_stat("toolhead", "homed_axes") == "xyz" and not ss.is_printing(
+            self._printer
+        ):
+            ss.gcode(self._screen, PARK)
 
     def end_check(self):
         ss_probe_check.stop()  # stopped, failed or left: the homing script sends nothing more
@@ -463,13 +655,18 @@ class Panel(ScreenPanel):
         self.tap_temp = self.text("", "ss-row-title ss-text-sky")
         self.tap_state = self.text("", "ss-row-title ss-text-warning")
         # short labels: three buttons share about 400 px ("Nothing happened" pushed the page wide)
+        skip = (
+            []
+            if self.fresh
+            else [(_("Skip"), lambda: self.check_result("tap", "skip", ""), "outline")]
+        )
         *_rest, self.tap_none = self.actions(
             [
                 (_("Stop"), self.stop_check, "outline"),
-                (_("Skip"), lambda: self.check_result("tap", "skip", ""), "outline"),
+                *skip,
                 (
                     _("No reaction"),
-                    lambda: self.check_result("tap", "fail", _("No tap seen")),
+                    lambda: self.check_result("tap", "fail", ""),
                     "outline",
                 ),
             ]
@@ -495,8 +692,8 @@ class Panel(ScreenPanel):
                 ).format(TAP_SAFE)
                 if hot
                 else _(
-                    "The nozzle is also the bed probe. Give its tip a light tap with your finger, "
-                    "to prove the probe works before anything moves."
+                    "The nozzle also works as the bed probe. Tap the nozzle tip with your finger "
+                    "to confirm it works. Nothing moves until you do."
                 )
             )
             self.tap_state.set_text("" if hot else _("Waiting for your tap…"))
@@ -538,22 +735,21 @@ class Panel(ScreenPanel):
     def page_check_heat_ok(self):
         tapped = self.results.get("tap", ("",))[0] == "ok"
         self.notice(
-            ("✓ " + _("The probe works")) if tapped else _("Next: heating"),
+            ("✓ " + _("The probe works")) if tapped else _("Next: Heating"),
             (_("It felt your tap.") + " " if tapped else "")
-            + _(
-                "Now the printer heats the nozzle to {}°C and warms the bed. Keep your hands "
-                "away from the nozzle."
-            ).format(PROBE_TEMP),
+            + (_("Never touch the nozzle: it gets very hot.") + " " if tapped else "")
+            + _("Now the printer heats the nozzle to {}°C and warms the bed.").format(PROBE_TEMP),
             "heat",
         )
 
     def page_check_home_ok(self):
         self.notice(
-            _("Next: homing"),
+            _("Next: Homing"),
             _(
-                "The toolhead moves to its corners and the nozzle finds the bed, then finds it "
-                "again from higher and higher, up near the top (about 3 minutes). Watch the first "
-                "time it comes down: you'll be asked if it touched the bed. Keep your hands clear."
+                "The printer now moves the toolhead to its side limit, then lowers the nozzle "
+                "until it finds the bed. It then repeats this process from higher up. This takes "
+                "about 3 minutes.\nWatch the first time the nozzle comes down: you'll be asked if "
+                "it touched the bed. The nozzle is hot, so keep your hands clear."
             ),
             "home",
         )
@@ -607,11 +803,12 @@ class Panel(ScreenPanel):
         self.live = {}
         self.heat_from = time.monotonic()
         self.bed_start = self.temp("heater_bed")
+        self.bed_target = min(round(self.bed_start) + BED_STEP, 100)
         cmds = []
         if "nozzle" not in self.results:
             cmds.append(f"M104 S{PROBE_TEMP}")
         if "bed" not in self.results:
-            cmds.append(f"M140 S{BED_TEST}")
+            cmds.append(f"M140 S{self.bed_target}")
         ss.gcode(self._screen, "\n".join(cmds))
         self.show("check_run")
         self.every(1000, self.tick_heat)
@@ -631,9 +828,9 @@ class Panel(ScreenPanel):
                 )
         if "bed" not in self.results:
             t = self.temp("heater_bed")
-            self.live["bed"] = f"{t:.0f}°C " + _("of") + f" {BED_TEST}°C"
+            self.live["bed"] = f"{t:.0f}°C " + _("of") + f" {self.bed_target}°C"
             if t >= self.bed_start + BED_RISE:
-                ss.gcode(self._screen, "M140 S0")  # it heats: no need to wait for 40°C
+                ss.gcode(self._screen, "M140 S0")  # it heats: no need to reach the target
                 self.results["bed"] = ("ok", _("Warmed to {:.0f}°C").format(t))
             elif took > BED_TIMEOUT:
                 ss.gcode(self._screen, "M140 S0")
@@ -700,7 +897,6 @@ class Panel(ScreenPanel):
         self.page.add(
             ss.label(_("Did the nozzle touch the bed the first time?"), "ss-done-title", wrap=True)
         )
-        self.text(_("If yes, Z rises near the top and finds the bed once more."))
         self.actions(
             [
                 (
@@ -710,6 +906,7 @@ class Panel(ScreenPanel):
                     ),
                     "outline",
                 ),
+                (_("Rerun test"), lambda: self.start_home(1), "outline"),
                 (_("Yes"), lambda: self.start_home(2), "primary"),
             ]
         )
@@ -720,24 +917,44 @@ class Panel(ScreenPanel):
 
     def show_fail(self, name):
         self.end_check()
+        if "z" in (self._printer.get_stat("toolhead", "homed_axes") or "") and not ss.is_printing(
+            self._printer
+        ):  # a failed probe leaves the nozzle at the bed: lift 10 mm before any retry heats it
+            # one absolute move (no G91 to be left on if Klipper rejects it), kept below the top
+            z = (self._printer.get_stat("toolhead", "position") or [0, 0, 0])[2]
+            ss.gcode(self._screen, f"G90\nG1 Z{min(z + 10, 150):.1f} F300")
         self.failed = name
         self.show("check_fail")
 
     def page_check_fail(self):
         title, what = (_(x) for x in FAILS[self.failed])
         self.page.add(ss.label("⚠  " + title, "ss-dialog-title ss-text-error", wrap=True))
-        self.text(self.results[self.failed][1])
+        if self.results[self.failed][1]:  # the measured detail, if any (the tap has none)
+            self.text(self.results[self.failed][1])
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         card.get_style_context().add_class("ss-card")
         card.add(ss.section(_("What to check")))
         card.add(ss.label(what, "ss-row-title", wrap=True))
+        if self.fresh:  # a new printer must pass every check (user): no skip, say who can help
+            card.add(
+                ss.label(
+                    _(
+                        "Still failing after you tried again? "
+                        "Contact StarStack support at sam@starstack.com."
+                    ),
+                    "ss-dialog-body",
+                    wrap=True,
+                )
+            )
         self.page.add(card)
-        self.actions(
-            [
-                (_("Skip this check"), self.skip_failed, "outline"),
-                (_("Try again"), self.retry_failed, "primary"),
-            ]
-        )
+        skip = [] if self.fresh else [(_("Skip this check"), self.skip_failed, "outline")]
+        stop = [(_("Stop setup"), self.stop_setup, "outline")] if self.fresh else []
+        self.actions(stop + skip + [(_("Try again"), self.retry_failed, "primary")])
+
+    def stop_setup(self):
+        """Leave without finishing: setup_done stays unset, so it opens again at the next start."""
+        self.end_check()
+        self._screen.show_panel("ss_home", remove_all=True)
 
     def skip_failed(self):
         self.results[self.failed] = ("skip", "")
@@ -754,9 +971,9 @@ class Panel(ScreenPanel):
         bad = [n for n, _l in CHECKS if self.results.get(n, ("",))[0] != "ok"]
         self.page.add(
             ss.label(
-                ("✓  " + _("Self-tests complete"))
+                ("✓  " + _("Self-check complete"))
                 if not bad
-                else _("Self-tests complete, {} skipped").format(len(bad)),
+                else _("Self-check complete, {} skipped").format(len(bad)),
                 "ss-page-title",
             )
         )
@@ -767,12 +984,7 @@ class Panel(ScreenPanel):
             text = {"ok": note or _("OK"), "skip": _("skipped")}.get(state, note)
             row.pack_end(ss.label(text, "ss-muted", xalign=1.0), False, False, 0)
             self.page.add(row)
-        self.actions(
-            [
-                (_("Run it again"), self.start_check, "outline"),
-                (_("Next"), lambda: self.go("check", "tour"), "primary"),
-            ]
-        )
+        self.actions([(_("Next"), lambda: self.go("check", "tour"), "primary")])
         if bad and "check" not in self.skipped:
             self.skipped.append("check")
         elif not bad and "check" in self.skipped:
@@ -834,11 +1046,18 @@ class Panel(ScreenPanel):
         self.head(_("Load filament"), "filament")
         self.text(
             _(
-                "Load the material you'll print with. PLA is the easiest for a first print. The "
-                "printer heats the nozzle and tells you what to do."
+                "1. Put the spool of PLA on the arm of the printer.\n"
+                "2. Feed the end in from the right side, into the white PTFE tube, all the way "
+                "to the extruder.\n"
+                "3. Tap Load filament. The printer will load PLA.\n"
+                "4. When the printer offers Grab or Load, tap it and keep pushing the filament "
+                "in until you feel it start to be pulled in."
             )
         )
         self.fil_lbl = self.text("", "ss-row-title ss-text-sky")
+        skip = (
+            [] if self.fresh else [(_("Skip"), lambda: self.skip("filament", "print"), "outline")]
+        )
         ss.query_loaded_material(self._screen, self._got_loaded)
         load = ss.button(_("Load filament"), css="ss-btn ss-btn-primary ss-btn-action")
         load.connect("clicked", self.open_filament)
@@ -846,7 +1065,7 @@ class Panel(ScreenPanel):
         self.actions(
             [
                 (_("Back"), lambda: self.show("tour"), "outline"),
-                (_("Skip"), lambda: self.skip("filament", "print"), "outline"),
+                *skip,
                 (_("Already loaded"), lambda: self.go("filament", "print"), "outline"),
             ]
         )
@@ -857,7 +1076,7 @@ class Panel(ScreenPanel):
 
     def open_filament(self, *args):
         self.away = "filament"
-        ss._push(self._screen, "ss_filament", ss_mode="load")
+        ss._push(self._screen, "ss_filament", ss_mode="load", ss_auto="PLA")
 
     # ------------------------------------------------------------ 7 first print
     def page_print(self):
@@ -873,13 +1092,23 @@ class Panel(ScreenPanel):
             card.get_style_context().add_class("ss-card-hl")
             card.add(ss.label(ss.pretty_name(self.first), "ss-card-title", ellipsize=True))
             card.add(ss.label(sub, "ss-muted"))
-            card.add(ss.label(_("A quick check that everything prints well."), "ss-muted"))
             self.page.add(card)
             for item in (
-                _("Bed is clear"),
-                _("Thin layer of glue on the plate, so the print sticks"),
+                _("Make sure the bed is clear"),
+                _("Use the smooth side of the build plate"),
+                _("Put a thin layer of glue on the smooth plate so the PLA sticks well"),
             ):
                 self.page.add(ss.label("✓  " + item, "ss-row-title", wrap=True))
+            self.page.add(
+                ss.label(
+                    _(
+                        "PLA sticks best with glue as a buffer layer. Put on fresh glue every "
+                        "2 to 3 prints."
+                    ),
+                    "ss-muted",
+                    wrap=True,
+                )
+            )
             self.actions(
                 [
                     (_("Skip for now"), lambda: self.skip("print", "finished"), "outline"),
@@ -903,12 +1132,14 @@ class Panel(ScreenPanel):
     # ------------------------------------------------------------ 8 finished
     def page_finished(self):
         self.page.add(ss.label(_("You're all set"), "ss-done-title"))
-        names = [_(STEP_NAME.get(s, "First print")) for s in self.skipped]
+        names = [_(STEP_NAME.get(s, "First print")) for s in self.skipped if s != "print"]
         self.text(
             _("Your printer is ready.")
             + (" " + _("You skipped: {}.").format(", ".join(names)) if names else "")
         )
-        self.text(_("Settings › Setup and tour runs any of these again."))
+        if "print" in self.skipped:
+            self.text(_("Your first print is waiting on Home."))
+        self.text(_("Open Settings, then Setup and tour, to run any of these again."))
         buttons = [(_("Go to Home"), self.finish, "primary")]
         if "wifi" in self.skipped:
             buttons.insert(0, (_("Set up Wi-Fi"), lambda: self.show("wifi"), "outline"))
@@ -935,6 +1166,8 @@ class Panel(ScreenPanel):
         # left by STOP's dialog, a print starting, Klipper stopping or the rail: no timer keeps
         # running, and a self-check turns its heaters and fan off (never a print's, see end_check)
         self.stop_timer()
+        if self.step == "name_edit":  # the keyboard sits in the shared content box
+            self.name_cancel()
         if self.checking and not self.away:
             self.end_check()
             self.show("check")

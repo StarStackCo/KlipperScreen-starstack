@@ -124,10 +124,8 @@ class Panel(ScreenPanel):
         self.pw_entry.set_placeholder_text(_("Password"))
         self.pw_entry.set_width_chars(6)
         self.pw_entry.get_style_context().add_class("ss-console-entry")
-        self.pw_entry.connect("button-press-event", self._screen.show_keyboard)
-        self.pw_entry.connect("touch-event", self._screen.show_keyboard)
         self.pw_entry.connect("activate", self.join)
-        row.pack_start(self.pw_entry, True, True, 0)
+        row.pack_start(ss.keyboard_entry(self._screen, self.pw_entry), True, True, 0)
         self.pw_show = None
         for text, css, width, cb in (
             (_("Show"), "ss-btn ss-btn-outline ss-btn-mid", 64, self.toggle_visible),

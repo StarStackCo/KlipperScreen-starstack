@@ -17,7 +17,7 @@ import time
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk, Pango
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 THEME = "starstack"
 MATERIALS = {"PLA": (210, 60), "PETG": (240, 80), "TPU": (225, 50)}
@@ -62,6 +62,23 @@ def set_setting(key, value):
             json.dump(data, f)
     except OSError as e:
         logging.error(f"StarStack: cannot save {key}: {e}")
+
+
+def keyboard_entry(screen, entry):
+    """Wrap an entry so a tap opens the keyboard but never reaches the entry itself: GTK's touch
+    cut/copy/paste bubble (and the cursor handle) can't pop up over the keys (user, 2026-12-15)."""
+    box = Gtk.EventBox(hexpand=True)
+    box.set_above_child(True)
+    box.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
+    box.add(entry)
+
+    def tap(*_args):
+        screen.show_keyboard(entry=entry)
+        return True  # handled here: the entry gets no tap
+
+    box.connect("button-press-event", tap)
+    box.connect("touch-event", tap)
+    return box
 
 
 # ---------------------------------------------------------------- boot progress (klipper-ui D-070)
@@ -193,7 +210,7 @@ def offer_setup(screen, own_files):
         busy = screen.printer.get_stat("idle_timeout", "state") == "Printing"  # e.g. a macro
         idle = screen._cur_panels == ["ss_home"] and not is_printing(screen.printer) and not busy
         if r is not None and not r.get("jobs") and idle:
-            screen.show_panel("ss_setup", remove_all=True)
+            screen.show_panel("ss_setup", remove_all=True, ss_first=True)
 
     request(screen, "server.history.list", {"limit": 1}, got)
 

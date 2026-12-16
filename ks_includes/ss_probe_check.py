@@ -19,11 +19,8 @@ SCRIPT = os.path.expanduser("~/klipper-ui/scripts/probe_check.py")
 # What to fix after a failed check (user, klipper-ui D-141); translated when shown
 FAIL_TITLE = "Homing check failed"
 FIX = (
-    "1. Turn the printer off and unplug it.\n"
-    "2. Check the heatsink and nozzle screws are tight and no plastic is on the nozzle.\n"
-    "3. Check the toolhead cable has slack with the head at the front left and Z down.\n"
-    "4. Check nothing is stuck to the bed at the back left.\n"
-    "5. Plug it in, turn it on and run the self-check again."
+    "1. Ensure the nozzle and bed are clean.\n"
+    "2. Ensure the toolhead wire is tightly secured at both ends."
 )
 _proc = None  # the running script, so a second run is refused and Stop can end it
 
@@ -102,8 +99,8 @@ def ask(screen):
         _("Run the probe check?"),
         _(
             "The nozzle heats to 150°C and the printer homes, then Z homes again from higher and "
-            "higher, up near the top, at the back left. Keep your hands clear. To stop it, use "
-            "STOP on the left."
+            "higher, up near the top, on the left side of the bed. Keep your hands clear. To "
+            "stop it, use STOP on the left."
         ),
         _("Run"),
         go,

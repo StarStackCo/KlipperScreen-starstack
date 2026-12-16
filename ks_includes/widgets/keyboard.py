@@ -255,6 +255,11 @@ class Keyboard(Gtk.Box):
             self.set_pallet(3)
         else:
             Gtk.Entry.do_insert_at_cursor(self.entry, key)
+            # STARSTACK-CHANGE #63 BEGIN: shift capitalizes one letter, then back to lower case
+            if self.pallet_nr == 1 and self.shift_active and key.isalpha():
+                self.toggle_shift()
+                self.set_pallet(0)
+            # STARSTACK-CHANGE #63 END
 
     def toggle_shift(self):
         self.shift_active = not self.shift_active
