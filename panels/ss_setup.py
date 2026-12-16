@@ -83,7 +83,7 @@ FAILS = {
     # homing runs klipper-ui's probe check (D-141); its fix steps are the user's
     "home": (ss_probe_check.FAIL_TITLE, ss_probe_check.FIX),
 }
-# 5 tour pages, in rail order: title, the rail button it highlights, (heading, text) cards
+# 6 tour pages, in rail order: title, the rail button it highlights, (heading, text) cards
 # (translated when shown). The rail shows its icons but ignores taps until setup ends (user).
 TOUR = [
     (
