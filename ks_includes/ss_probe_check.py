@@ -94,7 +94,7 @@ def ask(screen):
         screen,
         _("Run the probe check?"),
         _(
-            "The nozzle heats to 150°C, the printer homes and the nozzle comes down in the "
+            "Take everything off the bed first. The nozzle heats to 150°C, then comes down in the "
             "middle of the bed. Keep your hands clear. To stop it, use STOP on the left."
         ),
         _("Run"),
