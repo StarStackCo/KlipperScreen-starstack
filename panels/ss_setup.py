@@ -747,9 +747,9 @@ class Panel(ScreenPanel):
             _("Next: Homing"),
             _(
                 "The printer now moves the toolhead to its side limit, then lowers the nozzle "
-                "until it finds the bed. It then repeats this process from higher up. This takes "
-                "about 3 minutes.\nWatch the first time the nozzle comes down: you'll be asked if "
-                "it touched the bed. The nozzle is hot, so keep your hands clear."
+                "until it finds the bed. This takes about a minute.\n"
+                "Watch the nozzle come down: you'll be asked if it touched the bed. The nozzle is "
+                "hot, so keep your hands clear."
             ),
             "home",
         )
@@ -867,7 +867,7 @@ class Panel(ScreenPanel):
             "fans", "ok" if yes else "fail", _("You confirmed") if yes else _("You said no")
         )
 
-    def start_home(self, part=1):
+    def start_home(self):
         self.checking = True
         self.live = {"home": _("running")}
         self.show("check_run")
@@ -879,35 +879,28 @@ class Panel(ScreenPanel):
                 return
             if not result["ok"]:
                 self.check_result("home", "fail", result["reason"])
-            elif part == 1:
-                self.show("check_home_ask")
             else:
-                self.check_result("home", "ok", "")
+                self.show("check_home_ask")
 
-        # The probe check in two parts (klipper-ui D-141, B-24). Part 1: G28 (heats the nozzle to
-        # clean_temp first, _PROBE_HOT, B-19; already there from the heater check), then homes
-        # from Z 10 and 40, each checked against the motor steps and a probe. Part 2, only after
-        # the user saw the first touch reach the bed: the home from near the top, since a false
-        # first zero would put the head that much higher.
-        ss_probe_check.run(done, part)
+        # klipper-ui's probe check: one G28 with Z mid-bed (heats the nozzle to clean_temp first,
+        # _PROBE_HOT, B-19; already there from the heater check). Then the user says if it touched.
+        ss_probe_check.run(done)
 
     def page_check_home_ask(self):
-        # the script can't see whether the first home reached the bed: only the user can
+        # the script can't see whether the nozzle reached the bed: only the user can
         self.page.add(ss.label(_("Self-check · Homing"), "ss-muted"))
-        self.page.add(
-            ss.label(_("Did the nozzle touch the bed the first time?"), "ss-done-title", wrap=True)
-        )
+        self.page.add(ss.label(_("Did the nozzle touch the bed?"), "ss-done-title", wrap=True))
         self.actions(
             [
                 (
                     _("No"),
                     lambda: self.check_result(
-                        "home", "fail", _("The first touch didn't reach the bed.")
+                        "home", "fail", _("The nozzle didn't reach the bed.")
                     ),
                     "outline",
                 ),
-                (_("Rerun test"), lambda: self.start_home(1), "outline"),
-                (_("Yes"), lambda: self.start_home(2), "primary"),
+                (_("Rerun test"), self.start_home, "outline"),
+                (_("Yes"), lambda: self.check_result("home", "ok", ""), "primary"),
             ]
         )
 
