@@ -1,6 +1,6 @@
 # StarStack fork of KlipperScreen: change log
 
-Private copy of [KlipperScreen/KlipperScreen](https://github.com/KlipperScreen/KlipperScreen), maintained by StarStackCo for the StarStack printer UI.
+Public copy of [KlipperScreen/KlipperScreen](https://github.com/KlipperScreen/KlipperScreen), maintained by StarStackCo for the StarStack printer UI.
 Design/plan docs live in the separate repo `StarStackCo/klipper-ui`.
 
 ## Branches and remotes
@@ -55,14 +55,14 @@ After merging a new upstream base, update `tools/starstack/UPSTREAM_BASE` to the
 When merging upstream: conflicts can only happen inside `STARSTACK-CHANGE` blocks. Re-apply the block's intent on top of the new upstream code and keep the same `#n`.
 
 ## Change list
-Numbers **2–19, 48–50, 56 and 63** are edits inside upstream KlipperScreen files: the code carries
+Numbers **2–19, 48–50, 56, 63 and 64** are edits inside upstream KlipperScreen files: the code carries
 `STARSTACK-CHANGE #n BEGIN/END` markers with the same number. Numbers **20–47, 51–55 and 57–62** are files we added
 (each starts with a `STARSTACK-ADDED` note). `python tools/starstack/check_markers.py` verifies this.
 
 ### Edits inside upstream files (merge conflicts can only happen here)
 | # | Date | File | What and why |
 |---|---|---|---|
-| 2 | 2026-10-04 | `README.md` (top) | Fork notice pointing to this file |
+| 2 | 2026-10-04 | `README.md` (whole file) | StarStack README instead of upstream's (was a fork notice at the top until 2026-12-31). On a merge conflict, keep ours |
 | 4 | 2026-10-04 | `panels/base_panel.py` (import + end of `__init__`). Hook imports use `# isort: split` so ruff leaves upstream's import order alone | Install the StarStack rail when the theme is "starstack" |
 | 5 | 2026-10-04 | `panels/base_panel.py` `add_content` | Rail manages page highlight and STOP. Skip stock action-bar logic |
 | 6 | 2026-10-04 | `panels/base_panel.py` `process_update` | Keep STOP color in sync with printer activity |
@@ -84,6 +84,7 @@ Numbers **2–19, 48–50, 56 and 63** are edits inside upstream KlipperScreen f
 | 50 | 2026-10-08 | `screen.py` (imports, after the first `show_all`) | Starts the screen guard (row 51): ghost-touch filter and a full repaint every 5 s (klipper-ui D-094) |
 | 56 | 2026-11-05 | `panels/base_panel.py` `process_update` | Title bar temperatures with their unit, 60°C (klipper-ui D-114) |
 | 63 | 2026-12-15 | `ks_includes/widgets/keyboard.py` `update_entry` | Shift capitalizes one letter, then the keys go back to lower case (user, Wi-Fi password entry). Applies to every KlipperScreen keyboard, not only the StarStack theme |
+| 64 | 2026-12-31 | `.github/FUNDING.yml` **(deleted)** | No Sponsor button on the fork: it pointed to upstream's Ko-fi. If a merge reports a modify/delete conflict on this file, keep it deleted |
 
 ### Files we added (never conflict)
 | # | Date | Files | What |
