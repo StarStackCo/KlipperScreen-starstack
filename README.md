@@ -11,7 +11,7 @@ S1's 480×320 screen (BTT TFT35 SPI).
 
 - **Simple first.** Home, Print, Controls and Settings. The console, bed mesh and other tools stay hidden
   until you turn on Advanced mode.
-- **STOP is always on screen.** Dialogs and macro prompts open beside it, never over it.
+- **STOP on every page.** StarStack's dialogs and macro prompts open beside it, not over it.
 - **Guided filament.** Step-by-step load, unload and change, and the printer remembers which material is loaded.
 - **Job queue.** Line up prints from the touchscreen. Mainsail shows the same queue.
 - **First power-up setup.** Wi-Fi, a self-check, a short tour and a first print.
