@@ -13,7 +13,7 @@ Design/plan docs live in the separate repo `StarStackCo/klipper-ui`.
 | `bench` | Throw-away debug builds for the bench Pi (`ks-update.sh --branch bench`). No CI runs on it and it's never merged. **Debug commits go here, never on `dev`** |
 | `starstack` | **Stable.** What printers install through Mainsail's update manager. Only updated by a pull request from `dev` after the bench checklist passes |
 
-**Base:** upstream `f2eb6919` (v0.4.7-196, merged 2026-10-05), recorded in `tools/starstack/UPSTREAM_BASE`.
+**Base:** upstream `34610cea` (v0.4.8-1, merged 2026-10-31), recorded in `tools/starstack/UPSTREAM_BASE`.
 
 ## Release flow (dev → stable)
 1. Work on `dev`, push, and test on the bench Pi: `scripts/ks-update.sh --branch dev` (klipper-ui repo).
@@ -33,7 +33,7 @@ It can always be run by hand from the Actions tab.
 ```bash
 git fetch upstream
 git checkout master && git merge --ff-only upstream/master && git push origin master
-git checkout dev && git merge master        # conflicts can only be inside STARSTACK-CHANGE blocks (#2-#16)
+git checkout dev && git merge master        # conflicts can only be inside STARSTACK-CHANGE blocks or files we deleted (#14, #64)
 python tools/starstack/check_markers.py     # every block still balanced and listed
 git push origin dev                          # then bench-test, then PR dev → starstack
 ```
