@@ -204,6 +204,8 @@ def offer_setup(screen, own_files):
     global _setup_offered
     if _setup_offered or own_files or get_setting("setup_done"):
         return
+    if screen.state.updating:  # Home asks again when the update is closed
+        return
     _setup_offered = True
 
     def got(r):
@@ -271,6 +273,8 @@ def queue_move(screen, index, step, done=None):
 
 def queue_start(screen):
     """Start the next job (the user confirmed the plate is clear)."""
+    if wait_for_update(screen):
+        return
     request(screen, "server.job_queue.start", {}, lambda r: _queue_got(r, None))
 
 
@@ -833,7 +837,9 @@ class UpdateDialog:
 def show_update_page(screen):
     """Open the update progress, unless something that must stay on top is open: the STOP question,
     another pop-up, a stopped or starting printer, the first setup. The rail calls this again on
-    every page change, so it opens (or comes back after a Klipper restart) once that closes."""
+    every page change, so it opens (or comes back after a Klipper restart) once that closes. Any
+    other page opened over it (title bar temperatures, a macro) closes again: with the rail icons
+    off there would be no way back to its Close button."""
     pages = screen._cur_panels
     if (
         screen.state.updating
@@ -841,9 +847,13 @@ def show_update_page(screen):
         and pages
         and pages[-1] not in (*POPUPS, "ss_stopped", "ss_starting")
         and "ss_setup" not in pages
-        and "ss_updating" not in pages
+        and pages[-1] != "ss_updating"
     ):
-        _push(screen, "ss_updating")
+        if "ss_updating" in pages:
+            screen._menu_go_back()  # one page; the rail calls this again if there are more
+        else:
+            screen.remove_keyboard()
+            _push(screen, "ss_updating")
     return False  # also used as a GLib idle callback
 
 
@@ -925,6 +935,18 @@ def _check_filament(screen, filename, loaded, after_print=False):
         _bed_clear(screen, filename, after_print)
 
 
+def wait_for_update(screen):
+    """True (and says so) during an update: it restarts Klipper, which would end a new print."""
+    if screen.state.updating:
+        screen.show_popup_message(_("Wait until the update is finished"), 2)
+    return screen.state.updating
+
+
+def start_print(screen, filename):
+    if not wait_for_update(screen):
+        screen._ws.api.print_start(filename)
+
+
 def _bed_clear(screen, filename, after_print=False):
     # a file picked by hand: just "Print". The plate-clear question is only for queued jobs and
     # for Print again / retry, where the last part is still on the bed (user, D-124)
@@ -936,7 +958,7 @@ def _bed_clear(screen, filename, after_print=False):
             + f"\n{pretty_name(filename)}.\n"
             + _("Printing on top of a part can damage the nozzle."),
             _("Bed is clear, print"),
-            lambda: screen._ws.api.print_start(filename),
+            lambda: start_print(screen, filename),
             no_label=_("Not yet"),
         )
         return
@@ -946,7 +968,7 @@ def _bed_clear(screen, filename, after_print=False):
         _("Print") + f" {pretty_name(filename)}?",  # the file's name, not "this file" (user, D-126)
         " · ".join(x for x in (file_material(screen, filename), fmt_duration(secs)) if x),
         _("Print"),
-        lambda: screen._ws.api.print_start(filename),
+        lambda: start_print(screen, filename),
         no_label=_("Go back"),
     )
 

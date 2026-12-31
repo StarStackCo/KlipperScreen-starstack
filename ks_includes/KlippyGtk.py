@@ -355,7 +355,12 @@ class KlippyGtk:
         if not isinstance(dialog, Gtk.Dialog):
             logging.error(f"Invalid dialog: {dialog}")
             return
-        if self.screen.state.updating:
+        # STARSTACK-CHANGE #67 BEGIN: this keeps upstream's update window open; ours is a page, and
+        # an open dialog that can't close would cover STOP
+        from ks_includes import starstack
+
+        if self.screen.state.updating and not starstack.enabled(self.screen):
+            # STARSTACK-CHANGE #67 END
             return
         if dialog == self.screen.confirm:
             self.screen.confirm = None
