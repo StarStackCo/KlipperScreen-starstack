@@ -772,6 +772,14 @@ class BasePanel(ScreenPanel):
         self.labels["update_scroll"].set_property("overlay-scrolling", True)
         self.labels["update_scroll"].add(self.labels["update_progress"])
         self.labels["update_scroll"].connect("size-allocate", self._autoscroll)
+        # STARSTACK-CHANGE #65 BEGIN: progress opens inside the content area so STOP stays visible
+        if self.ss_rail:
+            self.update_dialog = starstack.UpdateDialog(self)
+            self._screen.state.updating = True
+            self.close_update_timer = GLib.timeout_add_seconds(300, self.unblock_update_dialog)
+            starstack.show_update_page(self._screen)
+            return
+        # STARSTACK-CHANGE #65 END
         dialog = self._gtk.Dialog(
             _("Updating"), button, self.labels["update_scroll"], self.finish_updating
         )

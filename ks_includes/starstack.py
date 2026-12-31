@@ -204,6 +204,8 @@ def offer_setup(screen, own_files):
     global _setup_offered
     if _setup_offered or own_files or get_setting("setup_done"):
         return
+    if screen.state.updating:  # Home asks again when the update is closed
+        return
     _setup_offered = True
 
     def got(r):
@@ -271,6 +273,8 @@ def queue_move(screen, index, step, done=None):
 
 def queue_start(screen):
     """Start the next job (the user confirmed the plate is clear)."""
+    if wait_for_update(screen):
+        return
     request(screen, "server.job_queue.start", {}, lambda r: _queue_got(r, None))
 
 
@@ -767,18 +771,90 @@ def info(screen, title, body):
     )
 
 
+POPUPS = (
+    "ss_dialog",
+    "ss_adjust",
+    "ss_cancel_object",
+    "ss_filament",
+    "ss_prompt",
+    "ss_usb",
+    "ss_choose",
+)
+
+
 def close_dialog(screen):
-    popups = (
-        "ss_dialog",
-        "ss_adjust",
-        "ss_cancel_object",
-        "ss_filament",
-        "ss_prompt",
-        "ss_usb",
-        "ss_choose",
-    )
-    if screen._cur_panels and screen._cur_panels[-1] in popups:
+    if screen._cur_panels and screen._cur_panels[-1] in POPUPS:
         screen._menu_go_back()
+
+
+class UpdateDialog:
+    """Replaces upstream's full-screen update dialog (hook #65). base_panel.py drives it through the
+    same few Gtk.Dialog calls; panels/ss_updating.py shows its widgets beside the rail."""
+
+    def __init__(self, base):
+        self.scroll = base.labels["update_scroll"]
+        self.log = base.labels["update_progress"]
+        self.log.set_ellipsize(Pango.EllipsizeMode.NONE)
+        self.log.set_line_wrap(True)
+        self.log.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.log.set_xalign(0)
+        self.log.get_style_context().add_class("ss-dialog-body")
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.title = label(_("Updating…"), "ss-dialog-title")
+        self.note = label(
+            _("Don't switch the printer off until it's finished."), "ss-dialog-body", wrap=True
+        )
+        self.close = button(_("Close"), css="ss-btn ss-btn-primary ss-btn-lg")
+        self.close.connect("clicked", lambda w: base.close_update_dialog(force=True))
+        self.close.show_all()
+        self.close.hide()
+        self.close.set_no_show_all(True)  # shown when done, or by close_blocked after 300 s
+        self._close_blocked = True
+
+    @property
+    def close_blocked(self):
+        return self._close_blocked
+
+    @close_blocked.setter
+    def close_blocked(self, blocked):
+        self._close_blocked = blocked
+        self.close.set_visible(not blocked)
+
+    def set_response_sensitive(self, response, done):
+        """Upstream enables its Finish button when Moonraker says the update is complete."""
+        failed = "Error" in self.log.get_text()
+        self.title.set_text(_("Update failed") if failed else _("Update finished"))
+        self.note.hide()
+        self.note.set_no_show_all(True)
+
+    def get_widget_for_response(self, response):
+        return self.close
+
+    def destroy(self):
+        pass  # the widgets go with the page
+
+
+def show_update_page(screen):
+    """Open the update progress, unless something that must stay on top is open: the STOP question,
+    another pop-up, a stopped or starting printer, the first setup. The rail calls this again on
+    every page change, so it opens (or comes back after a Klipper restart) once that closes. Any
+    other page opened over it (title bar temperatures, a macro) closes again: with the rail icons
+    off there would be no way back to its Close button."""
+    pages = screen._cur_panels
+    if (
+        screen.state.updating
+        and screen.base_panel.update_dialog is not None
+        and pages
+        and pages[-1] not in (*POPUPS, "ss_stopped", "ss_starting")
+        and "ss_setup" not in pages
+        and pages[-1] != "ss_updating"
+    ):
+        if "ss_updating" in pages:
+            screen._menu_go_back()  # one page; the rail calls this again if there are more
+        else:
+            screen.remove_keyboard()
+            _push(screen, "ss_updating")
+    return False  # also used as a GLib idle callback
 
 
 def adjust(screen, **kwargs):
@@ -859,6 +935,18 @@ def _check_filament(screen, filename, loaded, after_print=False):
         _bed_clear(screen, filename, after_print)
 
 
+def wait_for_update(screen):
+    """True (and says so) during an update: it restarts Klipper, which would end a new print."""
+    if screen.state.updating:
+        screen.show_popup_message(_("Wait until the update is finished"), 1)
+    return screen.state.updating
+
+
+def start_print(screen, filename):
+    if not wait_for_update(screen):
+        screen._ws.api.print_start(filename)
+
+
 def _bed_clear(screen, filename, after_print=False):
     # a file picked by hand: just "Print". The plate-clear question is only for queued jobs and
     # for Print again / retry, where the last part is still on the bed (user, D-124)
@@ -870,7 +958,7 @@ def _bed_clear(screen, filename, after_print=False):
             + f"\n{pretty_name(filename)}.\n"
             + _("Printing on top of a part can damage the nozzle."),
             _("Bed is clear, print"),
-            lambda: screen._ws.api.print_start(filename),
+            lambda: start_print(screen, filename),
             no_label=_("Not yet"),
         )
         return
@@ -880,7 +968,7 @@ def _bed_clear(screen, filename, after_print=False):
         _("Print") + f" {pretty_name(filename)}?",  # the file's name, not "this file" (user, D-126)
         " · ".join(x for x in (file_material(screen, filename), fmt_duration(secs)) if x),
         _("Print"),
-        lambda: screen._ws.api.print_start(filename),
+        lambda: start_print(screen, filename),
         no_label=_("Go back"),
     )
 
@@ -1060,7 +1148,7 @@ class StarStackRail:
     def _usb_check(self):
         """A USB stick import finished (klipper-ui usb/): show what was copied (D-065)."""
         files = self.screen.files
-        if files is None or not files.gcodes_path:
+        if files is None or not files.gcodes_path or self.screen.state.updating:
             return True
         try:
             mtime = os.path.getmtime(usb_import_path(files))
@@ -1140,6 +1228,9 @@ class StarStackRail:
             "error",
             None,
         )
+        if self.screen.state.updating:  # no way to start a print in the middle of an update
+            ready = False
+            GLib.idle_add(show_update_page, self.screen)
         # the setup (and the pages it opens) shows STOP only: no way out of a running self-check
         # with no way back in (user, klipper-ui D-137)
         # From its tour on, the icons show again (not tappable, see go()) and the tour highlights
