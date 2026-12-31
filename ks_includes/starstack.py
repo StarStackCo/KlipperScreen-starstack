@@ -767,18 +767,84 @@ def info(screen, title, body):
     )
 
 
+POPUPS = (
+    "ss_dialog",
+    "ss_adjust",
+    "ss_cancel_object",
+    "ss_filament",
+    "ss_prompt",
+    "ss_usb",
+    "ss_choose",
+)
+
+
 def close_dialog(screen):
-    popups = (
-        "ss_dialog",
-        "ss_adjust",
-        "ss_cancel_object",
-        "ss_filament",
-        "ss_prompt",
-        "ss_usb",
-        "ss_choose",
-    )
-    if screen._cur_panels and screen._cur_panels[-1] in popups:
+    if screen._cur_panels and screen._cur_panels[-1] in POPUPS:
         screen._menu_go_back()
+
+
+class UpdateDialog:
+    """Replaces upstream's full-screen update dialog (hook #65). base_panel.py drives it through the
+    same few Gtk.Dialog calls; panels/ss_updating.py shows its widgets beside the rail."""
+
+    def __init__(self, base):
+        self.scroll = base.labels["update_scroll"]
+        self.log = base.labels["update_progress"]
+        self.log.set_ellipsize(Pango.EllipsizeMode.NONE)
+        self.log.set_line_wrap(True)
+        self.log.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.log.set_xalign(0)
+        self.log.get_style_context().add_class("ss-dialog-body")
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.title = label(_("Updating…"), "ss-dialog-title")
+        self.note = label(
+            _("Don't switch the printer off until it's finished."), "ss-dialog-body", wrap=True
+        )
+        self.close = button(_("Close"), css="ss-btn ss-btn-primary ss-btn-lg")
+        self.close.connect("clicked", lambda w: base.close_update_dialog(force=True))
+        self.close.show_all()
+        self.close.hide()
+        self.close.set_no_show_all(True)  # shown when done, or by close_blocked after 300 s
+        self._close_blocked = True
+
+    @property
+    def close_blocked(self):
+        return self._close_blocked
+
+    @close_blocked.setter
+    def close_blocked(self, blocked):
+        self._close_blocked = blocked
+        self.close.set_visible(not blocked)
+
+    def set_response_sensitive(self, response, done):
+        """Upstream enables its Finish button when Moonraker says the update is complete."""
+        failed = "Error" in self.log.get_text()
+        self.title.set_text(_("Update failed") if failed else _("Update finished"))
+        self.note.hide()
+        self.note.set_no_show_all(True)
+
+    def get_widget_for_response(self, response):
+        return self.close
+
+    def destroy(self):
+        pass  # the widgets go with the page
+
+
+def show_update_page(screen):
+    """Open the update progress, unless something that must stay on top is open: the STOP question,
+    another pop-up, a stopped or starting printer, the first setup. The rail calls this again on
+    every page change, so it opens (or comes back after a Klipper restart) once that closes."""
+    pages = screen._cur_panels
+    if (
+        screen.state.updating
+        and screen.base_panel.update_dialog is not None
+        and pages
+        and pages[-1] not in (*POPUPS, "ss_stopped", "ss_starting")
+        and "ss_setup" not in pages
+        and "ss_updating" not in pages
+    ):
+        _push(screen, "ss_updating")
+    return False  # also used as a GLib idle callback
 
 
 def adjust(screen, **kwargs):
@@ -1060,7 +1126,7 @@ class StarStackRail:
     def _usb_check(self):
         """A USB stick import finished (klipper-ui usb/): show what was copied (D-065)."""
         files = self.screen.files
-        if files is None or not files.gcodes_path:
+        if files is None or not files.gcodes_path or self.screen.state.updating:
             return True
         try:
             mtime = os.path.getmtime(usb_import_path(files))
@@ -1140,6 +1206,9 @@ class StarStackRail:
             "error",
             None,
         )
+        if self.screen.state.updating:  # no way to start a print in the middle of an update
+            ready = False
+            GLib.idle_add(show_update_page, self.screen)
         # the setup (and the pages it opens) shows STOP only: no way out of a running self-check
         # with no way back in (user, klipper-ui D-137)
         # From its tour on, the icons show again (not tappable, see go()) and the tour highlights
