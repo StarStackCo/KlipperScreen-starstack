@@ -938,7 +938,7 @@ def _check_filament(screen, filename, loaded, after_print=False):
 def wait_for_update(screen):
     """True (and says so) during an update: it restarts Klipper, which would end a new print."""
     if screen.state.updating:
-        screen.show_popup_message(_("Wait until the update is finished"), 2)
+        screen.show_popup_message(_("Wait until the update is finished"), 1)
     return screen.state.updating
 
 
